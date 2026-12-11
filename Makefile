@@ -100,3 +100,10 @@ lint:
 
 test:
 	bats tests
+	@set -e; for d in stacks/*/; do \
+	  [ -d $$d/tests ] || continue; s=$$(basename $$d); \
+	  echo "test $$s"; \
+	  export TF_DATA_DIR="$(CURDIR)/.terraform-data/validate/$$s"; \
+	  terraform -chdir=$$d init -backend=false -input=false >/dev/null; \
+	  terraform -chdir=$$d test; \
+	done

@@ -34,3 +34,13 @@ setup() {
 @test "ENV=shared on regional layer fails"     { run make -s plan ENV=shared LAYER=10-network DRY_RUN=1; [ "$status" -ne 0 ]; }
 @test "missing cluster tfvars fails"           { run make -s plan ENV=dev LAYER=20-eks CLUSTER=nope DRY_RUN=1; [ "$status" -ne 0 ]; [[ "$output" == *"clusters/nope.tfvars"* ]]; }
 @test "no profile/assume_role in terraform code" { run grep -rnE '^\s*(profile|assume_role)\b' stacks envs; [ "$status" -eq 1 ]; }
+@test "bootstrap layer: layer tfvars included" {
+  run make -s plan LAYER=00-bootstrap DRY_RUN=1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"-var-file=$PWD/envs/shared/bootstrap.tfvars"* ]]
+}
+@test "test target runs terraform test for stacks with tests" {
+  run make -n test
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"terraform -chdir=\$d test"* ]]
+}
