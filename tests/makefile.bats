@@ -1,0 +1,36 @@
+setup() {
+  cd "$BATS_TEST_DIRNAME/.."
+}
+
+@test "shared layer: state key, backend, var-files" {
+  run make -s plan LAYER=00-bootstrap DRY_RUN=1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"-backend-config=key=shared/00-bootstrap.tfstate"* ]]
+  [[ "$output" == *"envs/shared/backend.hcl"* ]]
+  [[ "$output" == *"-var-file=$PWD/envs/shared/shared.tfvars"* ]]
+  [[ "$output" == *"-var=layer=00-bootstrap"* ]]
+}
+@test "regional layer: key and optional layer tfvars skipped when absent" {
+  run make -s plan ENV=dev LAYER=10-network DRY_RUN=1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"key=dev/us-east-1/10-network.tfstate"* ]]
+  [[ "$output" == *"envs/dev/us-east-1/env.tfvars"* ]]
+  [[ "$output" != *"network.tfvars"* ]]
+}
+@test "cluster layer requires CLUSTER" {
+  run make -s plan ENV=dev LAYER=20-eks DRY_RUN=1
+  [ "$status" -ne 0 ]; [[ "$output" == *"CLUSTER= is required for layer 20-eks"* ]]
+}
+@test "cluster layer: per-cluster key, tfvars and TF_DATA_DIR" {
+  run make -s plan ENV=dev LAYER=20-eks CLUSTER=dev-shared DRY_RUN=1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"key=dev/us-east-1/20-eks/dev-shared.tfstate"* ]]
+  [[ "$output" == *"clusters/dev-shared.tfvars"* ]]
+  [[ "$output" == *"TF_DATA_DIR=$PWD/.terraform-data/dev/us-east-1/20-eks/dev-shared"* ]]
+}
+@test "CLUSTER on non-cluster layer fails"     { run make -s plan ENV=dev LAYER=10-network CLUSTER=x DRY_RUN=1; [ "$status" -ne 0 ]; }
+@test "unknown layer fails"                    { run make -s plan ENV=dev LAYER=99-foo DRY_RUN=1; [ "$status" -ne 0 ]; [[ "$output" == *"unknown layer"* ]]; }
+@test "regional layer without ENV fails"       { run make -s plan LAYER=10-network DRY_RUN=1; [ "$status" -ne 0 ]; }
+@test "ENV=shared on regional layer fails"     { run make -s plan ENV=shared LAYER=10-network DRY_RUN=1; [ "$status" -ne 0 ]; }
+@test "missing cluster tfvars fails"           { run make -s plan ENV=dev LAYER=20-eks CLUSTER=nope DRY_RUN=1; [ "$status" -ne 0 ]; [[ "$output" == *"clusters/nope.tfvars"* ]]; }
+@test "no profile/assume_role in terraform code" { run grep -rnE '^\s*(profile|assume_role)\b' stacks envs; [ "$status" -eq 1 ]; }
