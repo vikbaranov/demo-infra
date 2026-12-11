@@ -44,3 +44,9 @@ setup() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"terraform -chdir=\$d test"* ]]
 }
+@test "shared layer: plan dry run works with the shared tfvars" {
+  run make -s plan LAYER=01-shared DRY_RUN=1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"key=shared/01-shared.tfstate"* ]]
+  [[ "$output" == *"-var-file=$PWD/envs/shared/shared.tfvars"* ]]
+}
