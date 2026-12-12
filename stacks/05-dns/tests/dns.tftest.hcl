@@ -77,7 +77,7 @@ run "todo_cloudflare_zone_id_rejected" {
   command = plan
 
   variables {
-    cloudflare_zone_id = "9de411cb69909d22d4390451f379dc7e"
+    cloudflare_zone_id = "TODO_CLOUDFLARE_ZONE_ID"
   }
 
   expect_failures = [var.cloudflare_zone_id]
