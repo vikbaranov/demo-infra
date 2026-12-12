@@ -1,4 +1,4 @@
-# Containers only: values are set by hand and never managed by Terraform.
+# Containers only: values are set by hand.
 locals {
   secrets = {
     "argocd/github-app"     = "JSON keys: app_id, installation_id, private_key."
