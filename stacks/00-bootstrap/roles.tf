@@ -1,9 +1,10 @@
 locals {
-  account_id  = data.aws_caller_identity.current.account_id
-  oidc_host   = "token.actions.githubusercontent.com"
-  state_arn   = "arn:aws:s3:::demo-tfstate-${local.account_id}"
-  ecr_arn     = "arn:aws:ecr:${var.region}:${local.account_id}:repository"
-  gh_repo     = { for r in ["demo-infra", "realworld-backend-go", "demo-helm-charts"] : r => "repo:${var.github_owner}/${r}" }
+  account_id = data.aws_caller_identity.current.account_id
+  oidc_host  = "token.actions.githubusercontent.com"
+  state_arn  = "arn:aws:s3:::demo-tfstate-${local.account_id}"
+  ecr_arn    = "arn:aws:ecr:${var.region}:${local.account_id}:repository"
+  # Repositories with immutable OIDC subjects: repo:<owner>@<owner-id>/<repo>@<repo-id>.
+  gh_repo     = { for r, id in var.github_repo_ids : r => "repo:${var.github_owner}@${var.github_owner_id}/${r}@${id}" }
   oidc_arn    = aws_iam_openid_connect_provider.github.arn
   ecr_repos   = ["backend", "migrations", "charts/app"]
   max_session = 3600
