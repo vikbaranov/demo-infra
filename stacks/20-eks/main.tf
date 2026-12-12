@@ -117,8 +117,13 @@ module "eks" {
     vpc-cni = {
       addon_version  = var.addon_versions.vpc_cni
       before_compute = true
+      # Prefix delegation raises the pod limit of small instances (17 pods on t3.medium without it).
       configuration_values = jsonencode({
         enableNetworkPolicy = "true"
+        env = {
+          ENABLE_PREFIX_DELEGATION = "true"
+          WARM_PREFIX_TARGET       = "1"
+        }
       })
     }
     eks-pod-identity-agent = {

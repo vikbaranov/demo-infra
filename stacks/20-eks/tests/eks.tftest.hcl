@@ -60,7 +60,7 @@ variables {
   admin_cidrs        = ["203.0.113.10/32"]
   cluster_admin_arns = ["arn:aws:iam::123456789012:user/terraform"]
   system_node_group = {
-    instance_types = ["m7i.large"]
+    instance_types = ["t3.medium"]
     min_size       = 2
     max_size       = 3
     desired_size   = 2
@@ -157,6 +157,11 @@ run "addons" {
     error_message = "vpc-cni must enable network policy enforcement."
   }
 
+  assert {
+    condition     = jsondecode(module.eks.cluster_addons["vpc-cni"].configuration_values).env.ENABLE_PREFIX_DELEGATION == "true"
+    error_message = "vpc-cni must enable prefix delegation."
+  }
+
   # IMDS is not reachable from pods (hop limit 1); the node plugin reads instance data from Kubernetes.
   assert {
     condition     = jsondecode(module.eks.cluster_addons["aws-ebs-csi-driver"].configuration_values).node.metadataSources == "kubernetes"
@@ -178,13 +183,13 @@ run "system_node_group" {
   assert {
     condition = alltrue([
       local.system_node_group.ami_type == "AL2023_x86_64_STANDARD",
-      jsonencode(local.system_node_group.instance_types) == jsonencode(["m7i.large"]),
+      jsonencode(local.system_node_group.instance_types) == jsonencode(["t3.medium"]),
       local.system_node_group.min_size == 2,
       local.system_node_group.max_size == 3,
       local.system_node_group.desired_size == 2,
       local.system_node_group.labels["node-role"] == "system",
     ])
-    error_message = "System node group must be AL2023 m7i.large 2/3/2 labelled node-role=system."
+    error_message = "System node group must be AL2023 t3.medium 2/3/2 labelled node-role=system."
   }
 
   assert {
@@ -250,6 +255,21 @@ run "admin_cidrs_ipv6_open_rejected" {
   }
 
   expect_failures = [var.admin_cidrs]
+}
+
+run "large_instance_type_rejected" {
+  command = plan
+
+  variables {
+    system_node_group = {
+      instance_types = ["m7i.large"]
+      min_size       = 2
+      max_size       = 3
+      desired_size   = 2
+    }
+  }
+
+  expect_failures = [var.system_node_group]
 }
 
 run "todo_kubernetes_version_rejected" {

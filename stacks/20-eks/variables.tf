@@ -97,6 +97,12 @@ variable "system_node_group" {
     desired_size   = number
   })
   description = "Managed node group that runs cluster-critical workloads."
+
+  # The account's EC2 policy denies RunInstances for any other type.
+  validation {
+    condition     = alltrue([for t in var.system_node_group.instance_types : can(regex("^t(2|3|3a)\\.(nano|micro|small|medium)$", t))])
+    error_message = "instance_types must be t2, t3 or t3a, size nano to medium."
+  }
 }
 
 variable "control_plane_log_retention_days" {
