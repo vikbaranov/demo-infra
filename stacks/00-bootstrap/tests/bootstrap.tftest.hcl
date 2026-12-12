@@ -17,10 +17,16 @@ override_resource {
 }
 
 variables {
-  env          = "shared"
-  region       = "us-east-1"
-  layer        = "00-bootstrap"
-  github_owner = "vikbaranov"
+  env             = "shared"
+  region          = "us-east-1"
+  layer           = "00-bootstrap"
+  github_owner    = "vikbaranov"
+  github_owner_id = 100
+  github_repo_ids = {
+    demo-infra           = 1
+    realworld-backend-go = 2
+    demo-helm-charts     = 3
+  }
 }
 
 run "trust_policies" {
@@ -30,8 +36,8 @@ run "trust_policies" {
   assert {
     condition = (
       length(jsondecode(aws_iam_role.ecr_push.assume_role_policy).Statement) == 2 &&
-      jsondecode(aws_iam_role.ecr_push.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == ["repo:vikbaranov/realworld-backend-go:ref:refs/heads/main"] &&
-      jsondecode(aws_iam_role.ecr_push.assume_role_policy).Statement[1].Condition.StringLike["token.actions.githubusercontent.com:sub"] == ["repo:vikbaranov/demo-helm-charts:ref:refs/tags/v*"]
+      jsondecode(aws_iam_role.ecr_push.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == ["repo:vikbaranov@100/realworld-backend-go@2:ref:refs/heads/main"] &&
+      jsondecode(aws_iam_role.ecr_push.assume_role_policy).Statement[1].Condition.StringLike["token.actions.githubusercontent.com:sub"] == ["repo:vikbaranov@100/demo-helm-charts@3:ref:refs/tags/v*"]
     )
     error_message = "ecr-push trust must allow only the backend main branch (StringEquals) and demo-helm-charts v* tags (StringLike)."
   }
@@ -67,8 +73,8 @@ run "trust_policies" {
   assert {
     condition = (
       jsondecode(aws_iam_role.terraform_apply.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == [
-        "repo:vikbaranov/demo-infra:environment:dev",
-        "repo:vikbaranov/demo-infra:environment:shared",
+        "repo:vikbaranov@100/demo-infra@1:environment:dev",
+        "repo:vikbaranov@100/demo-infra@1:environment:shared",
       ]
     )
     error_message = "terraform-apply trust must allow only the dev and shared environments."
@@ -77,8 +83,8 @@ run "trust_policies" {
   assert {
     condition = (
       jsondecode(aws_iam_role.terraform_plan.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == [
-        "repo:vikbaranov/demo-infra:pull_request",
-        "repo:vikbaranov/demo-infra:ref:refs/heads/main",
+        "repo:vikbaranov@100/demo-infra@1:pull_request",
+        "repo:vikbaranov@100/demo-infra@1:ref:refs/heads/main",
       ]
     )
     error_message = "terraform-plan trust must allow only pull requests and main of demo-infra."

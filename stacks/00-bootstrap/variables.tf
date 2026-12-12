@@ -27,3 +27,17 @@ variable "github_owner" {
   type        = string
   description = "GitHub account or organization that owns the repositories trusted by the CI roles."
 }
+
+variable "github_owner_id" {
+  type        = number
+  description = "Numeric ID of github_owner (gh api users/<owner> -q .id)."
+}
+
+variable "github_repo_ids" {
+  type = object({
+    demo-infra           = number
+    realworld-backend-go = number
+    demo-helm-charts     = number
+  })
+  description = "Numeric IDs of the repositories trusted by the CI roles (gh api repos/<owner>/<repo> -q .id)."
+}
