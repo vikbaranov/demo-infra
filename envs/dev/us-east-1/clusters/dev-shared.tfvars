@@ -15,10 +15,10 @@ cluster_admin_arns = ["arn:aws:iam::502321681138:user/terraform"]
 admin_cidrs = ["78.30.141.122/32"]
 
 system_node_group = {
-  instance_types = ["m7i.large"]
+  instance_types = ["t3.medium"]
   min_size       = 2
-  max_size       = 3
-  desired_size   = 2
+  max_size       = 4
+  desired_size   = 3
 }
 
 control_plane_log_retention_days = 7
