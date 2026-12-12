@@ -1,5 +1,3 @@
-data "aws_caller_identity" "current" {}
-
 data "aws_partition" "current" {}
 
 # The values below are not secrets, so insecure_value is used to keep them readable.

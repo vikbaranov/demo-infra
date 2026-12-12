@@ -54,6 +54,21 @@ variable "addon_versions" {
   }
 }
 
+variable "cluster_admin_arns" {
+  type        = list(string)
+  description = "IAM user or role ARNs with cluster admin access and KMS key administration."
+
+  validation {
+    condition     = length(var.cluster_admin_arns) > 0
+    error_message = "cluster_admin_arns must not be empty."
+  }
+
+  validation {
+    condition     = alltrue([for a in var.cluster_admin_arns : can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:(user|role)/[A-Za-z0-9+=,.@_/-]+$", a))])
+    error_message = "Every cluster_admin_arns entry must be an IAM user or role ARN."
+  }
+}
+
 variable "admin_cidrs" {
   type        = list(string)
   description = "CIDR blocks allowed to reach the public Kubernetes API endpoint."

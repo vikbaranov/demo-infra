@@ -4,7 +4,7 @@ mock_provider "aws" {
   mock_data "aws_caller_identity" {
     defaults = {
       account_id = "123456789012"
-      arn        = "arn:aws:sts::123456789012:assumed-role/terraform-admin/session"
+      arn        = "arn:aws:iam::123456789012:user/terraform"
       user_id    = "AROAEXAMPLE:session"
     }
   }
@@ -57,7 +57,8 @@ variables {
     eks_pod_identity_agent = "v1.3.8-eksbuild.1"
     aws_ebs_csi_driver     = "v1.50.0-eksbuild.1"
   }
-  admin_cidrs = ["203.0.113.10/32"]
+  admin_cidrs        = ["203.0.113.10/32"]
+  cluster_admin_arns = ["arn:aws:iam::123456789012:user/terraform"]
   system_node_group = {
     instance_types = ["m7i.large"]
     min_size       = 2
@@ -75,7 +76,6 @@ run "access_entries" {
     error_message = "Cluster must use API authentication mode."
   }
 
-  # The creator entry would collide with the explicit terraform-admin entry (ResourceInUseException).
   assert {
     condition     = local.cluster.enable_cluster_creator_admin_permissions == false
     error_message = "The cluster creator must not get an implicit access entry."
@@ -83,9 +83,9 @@ run "access_entries" {
 
   assert {
     condition = toset([for e in values(module.eks.access_entries) : e.principal_arn]) == toset([
-      "arn:aws:iam::123456789012:role/terraform-admin",
+      "arn:aws:iam::123456789012:user/terraform",
     ])
-    error_message = "Expected exactly the terraform-admin access entry."
+    error_message = "Expected exactly one access entry per cluster_admin_arns entry."
   }
 
   assert {
@@ -131,10 +131,10 @@ run "secrets_encryption" {
 
   assert {
     condition = jsonencode(sort(local.cluster.kms_key_administrators)) == jsonencode([
-      "arn:aws:iam::123456789012:role/terraform-admin",
       "arn:aws:iam::123456789012:role/terraform-apply",
+      "arn:aws:iam::123456789012:user/terraform",
     ])
-    error_message = "Both Terraform roles must administer the CMK."
+    error_message = "cluster_admin_arns and the terraform-apply role must administer the CMK."
   }
 }
 
@@ -200,6 +200,26 @@ run "system_node_group" {
     condition     = endswith(local.system_node_group.iam_role_additional_policies["ssm"], "/AmazonSSMManagedInstanceCore")
     error_message = "Node role must carry AmazonSSMManagedInstanceCore."
   }
+}
+
+run "cluster_admin_arns_empty_rejected" {
+  command = plan
+
+  variables {
+    cluster_admin_arns = []
+  }
+
+  expect_failures = [var.cluster_admin_arns]
+}
+
+run "cluster_admin_arns_non_iam_rejected" {
+  command = plan
+
+  variables {
+    cluster_admin_arns = ["arn:aws:sts::123456789012:assumed-role/terraform-apply/session"]
+  }
+
+  expect_failures = [var.cluster_admin_arns]
 }
 
 run "todo_admin_cidr_rejected" {
