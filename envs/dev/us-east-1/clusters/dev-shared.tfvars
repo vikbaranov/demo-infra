@@ -1,21 +1,18 @@
 cluster_name = "dev-shared"
 
-# Latest Kubernetes version in EKS standard support.
-kubernetes_version = "TODO_K8S_VERSION"
+kubernetes_version = "1.37"
 
-# Print real values with: scripts/eks-addon-versions.sh <kubernetes_version>
 addon_versions = {
-  coredns                = "TODO_COREDNS_VERSION"
-  kube_proxy             = "TODO_KUBE_PROXY_VERSION"
-  vpc_cni                = "TODO_VPC_CNI_VERSION"
-  eks_pod_identity_agent = "TODO_POD_IDENTITY_AGENT_VERSION"
-  aws_ebs_csi_driver     = "TODO_EBS_CSI_DRIVER_VERSION"
+  coredns                = "v1.14.7-eksbuild.42"
+  kube_proxy             = "v1.37.0-eksbuild.45"
+  vpc_cni                = "v1.23.3-eksbuild.2"
+  eks_pod_identity_agent = "v1.4.1-eksbuild.3"
+  aws_ebs_csi_driver     = "v1.69.0-eksbuild.1"
 }
 
 cluster_admin_arns = ["arn:aws:iam::502321681138:user/terraform"]
 
-# CIDRs allowed to reach the public Kubernetes API endpoint.
-admin_cidrs = ["TODO_ADMIN_CIDR"]
+admin_cidrs = ["78.30.141.122/32"]
 
 system_node_group = {
   instance_types = ["m7i.large"]
