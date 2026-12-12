@@ -11,11 +11,11 @@ setup() {
   [[ "$output" == *"-var=layer=00-bootstrap"* ]]
 }
 @test "regional layer: key and optional layer tfvars skipped when absent" {
-  run make -s plan ENV=dev LAYER=30-data DRY_RUN=1
+  run make -s plan ENV=dev LAYER=50-edge DRY_RUN=1
   [ "$status" -eq 0 ]
-  [[ "$output" == *"key=dev/us-east-1/30-data.tfstate"* ]]
+  [[ "$output" == *"key=dev/us-east-1/50-edge.tfstate"* ]]
   [[ "$output" == *"envs/dev/us-east-1/env.tfvars"* ]]
-  [[ "$output" != *"data.tfvars"* ]]
+  [[ "$output" != *"edge.tfvars"* ]]
 }
 @test "regional layer: layer tfvars included when present" {
   run make -s plan ENV=dev LAYER=10-network DRY_RUN=1
