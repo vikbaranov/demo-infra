@@ -11,11 +11,17 @@ setup() {
   [[ "$output" == *"-var=layer=00-bootstrap"* ]]
 }
 @test "regional layer: key and optional layer tfvars skipped when absent" {
+  run make -s plan ENV=dev LAYER=30-data DRY_RUN=1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"key=dev/us-east-1/30-data.tfstate"* ]]
+  [[ "$output" == *"envs/dev/us-east-1/env.tfvars"* ]]
+  [[ "$output" != *"data.tfvars"* ]]
+}
+@test "regional layer: layer tfvars included when present" {
   run make -s plan ENV=dev LAYER=10-network DRY_RUN=1
   [ "$status" -eq 0 ]
   [[ "$output" == *"key=dev/us-east-1/10-network.tfstate"* ]]
-  [[ "$output" == *"envs/dev/us-east-1/env.tfvars"* ]]
-  [[ "$output" != *"network.tfvars"* ]]
+  [[ "$output" == *"-var-file=$PWD/envs/dev/us-east-1/network.tfvars"* ]]
 }
 @test "cluster layer requires CLUSTER" {
   run make -s plan ENV=dev LAYER=20-eks DRY_RUN=1
@@ -43,4 +49,10 @@ setup() {
   run make -n test
   [ "$status" -eq 0 ]
   [[ "$output" == *"terraform -chdir=\$d test"* ]]
+}
+@test "shared layer: plan dry run works with the shared tfvars" {
+  run make -s plan LAYER=01-shared DRY_RUN=1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"key=shared/01-shared.tfstate"* ]]
+  [[ "$output" == *"-var-file=$PWD/envs/shared/shared.tfvars"* ]]
 }
