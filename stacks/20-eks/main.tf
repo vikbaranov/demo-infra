@@ -1,15 +1,14 @@
 locals {
   partition = data.aws_partition.current.partition
-  account   = data.aws_caller_identity.current.account_id
 
-  terraform_admin_arn = "arn:${local.partition}:iam::${local.account}:role/terraform-admin"
   terraform_apply_arn = data.aws_ssm_parameter.terraform_apply_role_arn.insecure_value
+
+  cluster_admins = { for arn in var.cluster_admin_arns : reverse(split("/", arn))[0] => arn }
 
   # Cluster-level module arguments, grouped so the tests can read them.
   cluster = {
     authentication_mode = "API"
-    # The creator (terraform-admin) already has an explicit access entry; an implicit one
-    # would fail the apply with ResourceInUseException.
+    # An implicit creator entry would duplicate its cluster_admin_arns entry (ResourceInUseException).
     enable_cluster_creator_admin_permissions = false
 
     endpoint_private_access      = true
@@ -21,7 +20,7 @@ locals {
 
     kms_key_deletion_window_in_days = 30
     enable_kms_key_rotation         = true
-    kms_key_administrators          = [local.terraform_admin_arn, local.terraform_apply_arn]
+    kms_key_administrators          = concat(var.cluster_admin_arns, [local.terraform_apply_arn])
   }
 
   system_node_group = {
@@ -97,8 +96,8 @@ module "eks" {
   enable_cluster_creator_admin_permissions = local.cluster.enable_cluster_creator_admin_permissions
 
   access_entries = {
-    terraform-admin = {
-      principal_arn       = local.terraform_admin_arn
+    for name, arn in local.cluster_admins : name => {
+      principal_arn       = arn
       policy_associations = local.admin_access_policy
     }
   }

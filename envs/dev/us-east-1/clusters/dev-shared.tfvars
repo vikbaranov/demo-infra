@@ -12,6 +12,8 @@ addon_versions = {
   aws_ebs_csi_driver     = "TODO_EBS_CSI_DRIVER_VERSION"
 }
 
+cluster_admin_arns = ["arn:aws:iam::502321681138:user/terraform"]
+
 # CIDRs allowed to reach the public Kubernetes API endpoint.
 admin_cidrs = ["TODO_ADMIN_CIDR"]
 
