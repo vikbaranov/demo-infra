@@ -17,12 +17,10 @@ override_resource {
 }
 
 variables {
-  env                       = "shared"
-  region                    = "us-east-1"
-  layer                     = "00-bootstrap"
-  github_owner              = "vikbaranov"
-  budget_limit_usd          = 150
-  budget_notification_email = "ops@example.invalid"
+  env          = "shared"
+  region       = "us-east-1"
+  layer        = "00-bootstrap"
+  github_owner = "vikbaranov"
 }
 
 run "trust_policies" {
@@ -145,24 +143,6 @@ run "oidc_provider" {
   }
 }
 
-run "budgets" {
-  command = plan
-
-  assert {
-    condition = (
-      aws_budgets_budget.monthly.limit_amount == "150" &&
-      aws_budgets_budget.monthly.budget_type == "COST" &&
-      aws_budgets_budget.monthly.time_unit == "MONTHLY"
-    )
-    error_message = "Unexpected monthly budget."
-  }
-
-  assert {
-    condition     = aws_ce_anomaly_subscription.daily.frequency == "DAILY"
-    error_message = "Anomaly subscription must be DAILY."
-  }
-}
-
 run "ssm_parameters" {
   command = plan
 
@@ -175,14 +155,4 @@ run "ssm_parameters" {
     ])
     error_message = "Unexpected SSM parameter names."
   }
-}
-
-run "email_placeholder_rejected" {
-  command = plan
-
-  variables {
-    budget_notification_email = "TODO_BUDGET_EMAIL"
-  }
-
-  expect_failures = [var.budget_notification_email]
 }

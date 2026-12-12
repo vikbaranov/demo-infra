@@ -2,8 +2,7 @@ resource "aws_route53_zone" "this" {
   name = var.zone_name
 }
 
-# Delegates the zone from the parent zone in Cloudflare. Route 53 always
-# assigns four name servers.
+# Delegates the zone from the parent zone in Cloudflare
 resource "cloudflare_dns_record" "ns" {
   count = 4
 
