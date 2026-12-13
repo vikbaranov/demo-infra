@@ -23,9 +23,10 @@ variables {
   github_owner    = "vikbaranov"
   github_owner_id = 100
   github_repo_ids = {
-    demo-infra           = 1
-    realworld-backend-go = 2
-    demo-helm-charts     = 3
+    demo-infra                    = 1
+    realworld-backend-go          = 2
+    demo-helm-charts              = 3
+    angular-realworld-example-app = 4
   }
 }
 
@@ -61,7 +62,7 @@ run "trust_policies" {
 
   assert {
     condition = alltrue([
-      for r in [aws_iam_role.terraform_plan, aws_iam_role.terraform_apply, aws_iam_role.ecr_push] :
+      for r in [aws_iam_role.terraform_plan, aws_iam_role.terraform_apply, aws_iam_role.ecr_push, aws_iam_role.frontend_deploy] :
       alltrue([
         for s in jsondecode(r.assume_role_policy).Statement :
         s.Condition.StringEquals["token.actions.githubusercontent.com:aud"] == "sts.amazonaws.com"
@@ -91,7 +92,16 @@ run "trust_policies" {
   }
 
   assert {
-    condition     = alltrue([for r in [aws_iam_role.terraform_plan, aws_iam_role.terraform_apply, aws_iam_role.ecr_push] : r.max_session_duration == 3600])
+    condition = (
+      jsondecode(aws_iam_role.frontend_deploy.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == [
+        "repo:vikbaranov@100/angular-realworld-example-app@4:ref:refs/heads/main",
+      ]
+    )
+    error_message = "frontend-deploy trust must allow only main of the frontend repository."
+  }
+
+  assert {
+    condition     = alltrue([for r in [aws_iam_role.terraform_plan, aws_iam_role.terraform_apply, aws_iam_role.ecr_push, aws_iam_role.frontend_deploy] : r.max_session_duration == 3600])
     error_message = "max_session_duration must be 3600."
   }
 
@@ -99,7 +109,8 @@ run "trust_policies" {
     condition = (
       aws_iam_role.terraform_plan.name == "terraform-plan" &&
       aws_iam_role.terraform_apply.name == "terraform-apply" &&
-      aws_iam_role.ecr_push.name == "ecr-push"
+      aws_iam_role.ecr_push.name == "ecr-push" &&
+      aws_iam_role.frontend_deploy.name == "frontend-deploy"
     )
     error_message = "Unexpected role names."
   }
@@ -158,6 +169,8 @@ run "ssm_parameters" {
       "/infra/shared/us-east-1/bootstrap/terraform_plan_role_arn",
       "/infra/shared/us-east-1/bootstrap/terraform_apply_role_arn",
       "/infra/shared/us-east-1/bootstrap/ecr_push_role_arn",
+      "/infra/shared/us-east-1/bootstrap/frontend_deploy_role_arn",
+      "/infra/shared/us-east-1/bootstrap/frontend_deploy_role_name",
     ])
     error_message = "Unexpected SSM parameter names."
   }

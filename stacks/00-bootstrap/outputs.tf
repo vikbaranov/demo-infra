@@ -17,3 +17,8 @@ output "ecr_push_role_arn" {
   description = "ARN of the role assumed by image and chart publishing workflows."
   value       = aws_iam_role.ecr_push.arn
 }
+
+output "frontend_deploy_role_arn" {
+  description = "ARN of the role assumed by the frontend deploy workflow."
+  value       = aws_iam_role.frontend_deploy.arn
+}
