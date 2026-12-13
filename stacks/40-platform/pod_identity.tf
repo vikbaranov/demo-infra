@@ -21,6 +21,12 @@ locals {
             ]
           },
           {
+            Sid      = "FindSecrets"
+            Effect   = "Allow"
+            Action   = ["secretsmanager:ListSecrets", "secretsmanager:BatchGetSecretValue"]
+            Resource = "*"
+          },
+          {
             Sid      = "ReadParameters"
             Effect   = "Allow"
             Action   = ["ssm:GetParameter*"]
