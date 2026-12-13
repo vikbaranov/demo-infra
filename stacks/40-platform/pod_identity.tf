@@ -118,6 +118,49 @@ locals {
         ]
       })
     }
+
+    grafana = {
+      namespace       = "monitoring"
+      service_account = "kube-prometheus-stack-grafana"
+      policy = jsonencode({
+        Version = "2012-10-17"
+        Statement = [
+          {
+            # These read actions do not support resource-level permissions.
+            Sid    = "ReadMetricsAndQueryResults"
+            Effect = "Allow"
+            Action = [
+              "cloudwatch:DescribeAlarmHistory",
+              "cloudwatch:DescribeAlarms",
+              "cloudwatch:DescribeAlarmsForMetric",
+              "cloudwatch:GetInsightRuleReport",
+              "cloudwatch:GetMetricData",
+              "cloudwatch:ListMetrics",
+              "ec2:DescribeInstances",
+              "ec2:DescribeRegions",
+              "ec2:DescribeTags",
+              "tag:GetResources",
+              "logs:DescribeQueries",
+              "logs:GetQueryResults",
+              "logs:StopQuery",
+            ]
+            Resource = "*"
+          },
+          {
+            Sid    = "ReadLogs"
+            Effect = "Allow"
+            Action = [
+              "logs:DescribeLogGroups",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "logs:GetLogGroupFields",
+              "logs:StartQuery",
+            ]
+            Resource = ["arn:${local.partition}:logs:${var.region}:${local.account_id}:log-group:*"]
+          },
+        ]
+      })
+    }
   }
 }
 
