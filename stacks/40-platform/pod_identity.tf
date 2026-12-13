@@ -32,6 +32,13 @@ locals {
             Action   = ["ecr:GetAuthorizationToken"]
             Resource = "*"
           },
+          {
+            # The ECR token generated for ArgoCD carries this role's permissions.
+            Sid      = "PullCharts"
+            Effect   = "Allow"
+            Action   = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"]
+            Resource = ["arn:${local.partition}:ecr:${var.region}:${local.account_id}:repository/charts/*"]
+          },
         ]
       })
     }

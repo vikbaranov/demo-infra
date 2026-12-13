@@ -186,6 +186,15 @@ run "external_secrets_scoped" {
   command = plan
 
   assert {
+    condition = anytrue([
+      for s in jsondecode(local.pod_identities["eso"].policy).Statement :
+      toset(s.Action) == toset(["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"])
+      && toset(flatten([s.Resource])) == toset(["arn:aws:ecr:us-east-1:123456789012:repository/charts/*"])
+    ])
+    error_message = "The ECR token External Secrets generates for ArgoCD must be able to pull charts/* and nothing else."
+  }
+
+  assert {
     condition = alltrue([
       for s in jsondecode(local.pod_identities["eso"].policy).Statement :
       alltrue([for a in s.Action : !startswith(a, "secretsmanager:")]) || !contains(flatten([s.Resource]), "*")
