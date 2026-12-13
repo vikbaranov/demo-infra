@@ -4,13 +4,6 @@ locals {
 
   # Paths ending in one of these extensions are served as files; everything else is an SPA route.
   static_extensions = ["js", "css", "ico", "svg", "png", "jpg", "webp", "woff", "woff2", "txt", "json", "map", "webmanifest"]
-
-  origin_verify_header = "X-Origin-Verify"
-}
-
-resource "random_password" "origin_verify" {
-  length  = 48
-  special = false
 }
 
 resource "aws_cloudfront_origin_access_control" "frontend" {
@@ -38,7 +31,6 @@ resource "aws_cloudfront_distribution" "this" {
   http_version        = "http2and3"
   is_ipv6_enabled     = true
   price_class         = var.price_class
-  web_acl_id          = aws_wafv2_web_acl.this.arn
 
   origin {
     origin_id                = local.s3_origin_id
@@ -55,11 +47,6 @@ resource "aws_cloudfront_distribution" "this" {
       https_port             = 443
       origin_protocol_policy = "https-only"
       origin_ssl_protocols   = ["TLSv1.2"]
-    }
-
-    custom_header {
-      name  = local.origin_verify_header
-      value = random_password.origin_verify.result
     }
   }
 
