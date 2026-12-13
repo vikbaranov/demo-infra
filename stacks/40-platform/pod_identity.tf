@@ -90,6 +90,7 @@ locals {
               "logs:CreateLogStream",
               "logs:PutLogEvents",
               "logs:DescribeLogStreams",
+              "logs:PutRetentionPolicy",
             ]
             Resource = ["arn:${local.partition}:logs:${var.region}:${local.account_id}:log-group:/eks/${var.cluster_name}/*"]
           },
