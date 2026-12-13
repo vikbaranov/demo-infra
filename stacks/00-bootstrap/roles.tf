@@ -77,6 +77,21 @@ locals {
     ]
   })
 
+  frontend_deploy_trust = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Principal = { Federated = local.oidc_arn }
+      Condition = {
+        StringEquals = {
+          "${local.oidc_host}:aud" = "sts.amazonaws.com"
+          "${local.oidc_host}:sub" = ["${local.gh_repo["angular-realworld-example-app"]}:ref:refs/heads/main"]
+        }
+      }
+    }]
+  })
+
   # Plan runs with read-only access; it still has to take the S3 state lock file.
   plan_lock_policy = jsonencode({
     Version = "2012-10-17"
@@ -151,4 +166,11 @@ resource "aws_iam_role_policy" "ecr_push" {
   name   = "ecr-push"
   role   = aws_iam_role.ecr_push.id
   policy = local.ecr_push_policy
+}
+
+# Permissions are attached by each environment's 50-edge layer, scoped to its bucket and distribution.
+resource "aws_iam_role" "frontend_deploy" {
+  name                 = "frontend-deploy"
+  assume_role_policy   = local.frontend_deploy_trust
+  max_session_duration = local.max_session
 }

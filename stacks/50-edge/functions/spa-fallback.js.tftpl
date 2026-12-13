@@ -1,0 +1,9 @@
+var ASSET = /\.(${extensions})$/i;
+
+function handler(event) {
+  var request = event.request;
+  if (!ASSET.test(request.uri)) {
+    request.uri = '/index.html';
+  }
+  return request;
+}

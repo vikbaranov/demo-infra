@@ -35,9 +35,10 @@ variable "github_owner_id" {
 
 variable "github_repo_ids" {
   type = object({
-    demo-infra           = number
-    realworld-backend-go = number
-    demo-helm-charts     = number
+    demo-infra                    = number
+    realworld-backend-go          = number
+    demo-helm-charts              = number
+    angular-realworld-example-app = number
   })
   description = "Numeric IDs of the repositories trusted by the CI roles (gh api repos/<owner>/<repo> -q .id)."
 }
