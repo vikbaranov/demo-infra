@@ -153,8 +153,9 @@ run "pod_identity_associations" {
       "external-dns/external-dns",
       "logging/fluent-bit",
       "kyverno/kyverno-admission-controller",
-    ]) && length(flatten([for m in module.pod_identity : values(m.associations)])) == 5
-    error_message = "Exactly five Pod Identity associations with the documented namespace/service account pairs are required."
+      "monitoring/kube-prometheus-stack-grafana",
+    ]) && length(flatten([for m in module.pod_identity : values(m.associations)])) == 6
+    error_message = "Exactly six Pod Identity associations with the documented namespace/service account pairs are required."
   }
 
   assert {
@@ -243,6 +244,34 @@ run "fluent_bit_and_kyverno_scoped" {
   assert {
     condition     = local.pod_identities["lbc"].policy == null
     error_message = "The load balancer controller uses the module's built-in policy."
+  }
+}
+
+run "grafana_read_only" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for s in jsondecode(local.pod_identities["grafana"].policy).Statement : [
+        for a in s.Action : can(regex("^(cloudwatch|ec2|tag|logs):(Describe|Get|List|Filter|StartQuery$|StopQuery$)", a))
+      ]
+    ]))
+    error_message = "Grafana may only read CloudWatch metrics and logs."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in jsondecode(local.pod_identities["grafana"].policy).Statement :
+      s.Resource != "*" || alltrue([for a in s.Action : !contains(["logs:StartQuery", "logs:GetLogEvents", "logs:FilterLogEvents"], a)])
+    ])
+    error_message = "Reading log events must be limited to the account and region log groups."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for s in jsondecode(local.pod_identities["grafana"].policy).Statement : s.Resource if s.Resource != "*"
+    ])) == toset(["arn:aws:logs:us-east-1:123456789012:log-group:*"])
+    error_message = "Grafana log access must be scoped to the account and region."
   }
 }
 
