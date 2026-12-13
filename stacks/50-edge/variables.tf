@@ -10,7 +10,7 @@ variable "env" {
 
 variable "region" {
   type        = string
-  description = "AWS region. CloudFront accepts ACM certificates and WAF web ACLs only from us-east-1."
+  description = "AWS region. CloudFront accepts ACM certificates only from us-east-1."
 
   validation {
     condition     = var.region == "us-east-1"
@@ -35,16 +35,6 @@ variable "price_class" {
   validation {
     condition     = contains(["PriceClass_100", "PriceClass_200", "PriceClass_All"], var.price_class)
     error_message = "price_class must be PriceClass_100, PriceClass_200 or PriceClass_All."
-  }
-}
-
-variable "waf_rate_limit" {
-  type        = number
-  description = "Requests per client IP in a 5-minute window before WAF blocks it."
-
-  validation {
-    condition     = var.waf_rate_limit >= 10
-    error_message = "waf_rate_limit must be at least 10."
   }
 }
 

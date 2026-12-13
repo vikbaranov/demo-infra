@@ -6,8 +6,6 @@ mock_provider "aws" {
   }
 }
 
-mock_provider "random" {}
-
 override_data {
   target = data.aws_ssm_parameter.dns["zone_id"]
   values = {
@@ -60,7 +58,6 @@ variables {
   region                             = "us-east-1"
   layer                              = "50-edge"
   price_class                        = "PriceClass_100"
-  waf_rate_limit                     = 1000
   noncurrent_version_expiration_days = 30
   force_destroy                      = true
 }
@@ -149,12 +146,6 @@ run "distribution" {
     error_message = "The API origin must be api-origin.<domain> over HTTPS."
   }
 
-  assert {
-    condition = one(one([
-      for o in aws_cloudfront_distribution.this.origin : o if o.origin_id == "api"
-    ]).custom_header).name == "X-Origin-Verify"
-    error_message = "The API origin must send the verification header."
-  }
 
   # The policy IDs are lookup arguments that mocks cannot fill, so the lookups are checked by name.
   assert {
@@ -205,33 +196,6 @@ run "certificates" {
   }
 }
 
-run "waf" {
-  command = plan
-
-  assert {
-    condition     = aws_wafv2_web_acl.this.scope == "CLOUDFRONT"
-    error_message = "The web ACL must have the CLOUDFRONT scope."
-  }
-
-  assert {
-    condition = toset([
-      for r in aws_wafv2_web_acl.this.rule : r.statement[0].managed_rule_group_statement[0].name
-      if length(r.statement[0].managed_rule_group_statement) > 0
-      ]) == toset([
-      "AWSManagedRulesCommonRuleSet", "AWSManagedRulesKnownBadInputsRuleSet", "AWSManagedRulesAmazonIpReputationList",
-    ])
-    error_message = "Unexpected set of managed rule groups."
-  }
-
-  assert {
-    condition = one([
-      for r in aws_wafv2_web_acl.this.rule : r.statement[0].rate_based_statement[0].limit
-      if length(r.statement[0].rate_based_statement) > 0
-    ]) == 1000
-    error_message = "The rate limit must come from the variable."
-  }
-}
-
 run "frontend_deploy" {
   command = plan
 
@@ -262,7 +226,7 @@ run "ssm_parameters" {
   assert {
     condition = toset(keys(aws_ssm_parameter.edge)) == toset([
       "domain", "api_origin_host", "bucket_name", "distribution_id", "distribution_arn",
-      "alb_certificate_arn", "origin_verify_header_name", "origin_verify_secret_arn",
+      "alb_certificate_arn",
     ])
     error_message = "Unexpected set of SSM parameters."
   }
