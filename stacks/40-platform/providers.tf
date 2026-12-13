@@ -22,6 +22,10 @@ provider "kubernetes" {
 }
 
 provider "helm" {
+  # Ignore the local Helm repository list: charts are fetched by URL, and any repository
+  # without a cached index there would otherwise fail chart lookup.
+  repository_config_path = "/dev/null"
+
   kubernetes = {
     host                   = local.cluster_endpoint
     cluster_ca_certificate = base64decode(local.cluster_ca_data)
