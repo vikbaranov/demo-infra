@@ -7,16 +7,9 @@ mock_provider "aws" {
 }
 
 override_data {
-  target = data.aws_ssm_parameter.dns["zone_id"]
+  target = data.aws_lb.api
   values = {
-    insecure_value = "Z0123456789ABCDEFGHIJ"
-  }
-}
-
-override_data {
-  target = data.aws_ssm_parameter.dns["zone_name"]
-  values = {
-    insecure_value = "aws.example.com"
+    dns_name = "dev-shared-backend-123.us-east-1.elb.amazonaws.com"
   }
 }
 
@@ -59,6 +52,7 @@ variables {
   layer                              = "50-edge"
   price_class                        = "PriceClass_100"
   noncurrent_version_expiration_days = 30
+  api_origin_alb_name                = "dev-shared-backend"
   force_destroy                      = true
 }
 
@@ -109,8 +103,8 @@ run "distribution" {
   command = plan
 
   assert {
-    condition     = aws_cloudfront_distribution.this.aliases == toset(["dev.aws.example.com"])
-    error_message = "The alias must be <env>.<zone>."
+    condition     = aws_cloudfront_distribution.this.aliases == null && aws_cloudfront_distribution.this.viewer_certificate[0].cloudfront_default_certificate
+    error_message = "Use the CloudFront domain and certificate."
   }
 
   assert {
@@ -140,12 +134,11 @@ run "distribution" {
   assert {
     condition = one([
       for o in aws_cloudfront_distribution.this.origin : o if o.origin_id == "api"
-      ]).domain_name == "api-origin.dev.aws.example.com" && one([
+      ]).domain_name == "dev-shared-backend-123.us-east-1.elb.amazonaws.com" && one([
       for o in aws_cloudfront_distribution.this.origin : o if o.origin_id == "api"
-    ]).custom_origin_config[0].origin_protocol_policy == "https-only"
-    error_message = "The API origin must be api-origin.<domain> over HTTPS."
+    ]).custom_origin_config[0].origin_protocol_policy == "http-only"
+    error_message = "Use the ALB over HTTP as the API origin."
   }
-
 
   # The policy IDs are lookup arguments that mocks cannot fill, so the lookups are checked by name.
   assert {
@@ -155,11 +148,6 @@ run "distribution" {
       data.aws_cloudfront_origin_request_policy.all_viewer_except_host.name == "Managed-AllViewerExceptHostHeader"
     )
     error_message = "Behaviors must use the managed CachingOptimized, CachingDisabled and AllViewerExceptHostHeader policies."
-  }
-
-  assert {
-    condition     = aws_cloudfront_distribution.this.viewer_certificate[0].minimum_protocol_version == "TLSv1.2_2021"
-    error_message = "Viewer TLS must be at least TLSv1.2_2021."
   }
 }
 
@@ -174,25 +162,6 @@ run "spa_function" {
   assert {
     condition     = aws_cloudfront_function.spa_fallback.runtime == "cloudfront-js-2.0" && aws_cloudfront_function.spa_fallback.publish
     error_message = "The SPA function must be published on cloudfront-js-2.0."
-  }
-}
-
-run "certificates" {
-  command = plan
-
-  assert {
-    condition     = aws_acm_certificate.this["cloudfront"].domain_name == "dev.aws.example.com" && aws_acm_certificate.this["alb"].domain_name == "*.dev.aws.example.com"
-    error_message = "Certificates must cover <domain> for CloudFront and *.<domain> for the ALB."
-  }
-
-  assert {
-    condition     = alltrue([for c in aws_acm_certificate.this : c.validation_method == "DNS"])
-    error_message = "Certificates must be validated through DNS."
-  }
-
-  assert {
-    condition     = alltrue([for r in aws_route53_record.certificate_validation : r.zone_id == "Z0123456789ABCDEFGHIJ"])
-    error_message = "Validation records must live in the zone from 05-dns."
   }
 }
 
@@ -226,7 +195,6 @@ run "ssm_parameters" {
   assert {
     condition = toset(keys(aws_ssm_parameter.edge)) == toset([
       "domain", "api_origin_host", "bucket_name", "distribution_id", "distribution_arn",
-      "alb_certificate_arn",
     ])
     error_message = "Unexpected set of SSM parameters."
   }
@@ -240,14 +208,4 @@ run "ssm_parameters" {
     condition     = aws_ssm_parameter.edge["distribution_id"].value == "E123EXAMPLE"
     error_message = "The distribution ID must be exported."
   }
-}
-
-run "other_region_rejected" {
-  command = plan
-
-  variables {
-    region = "eu-west-1"
-  }
-
-  expect_failures = [var.region]
 }

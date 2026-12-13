@@ -17,8 +17,3 @@ output "distribution_domain_name" {
   description = "CloudFront domain name of the distribution."
   value       = aws_cloudfront_distribution.this.domain_name
 }
-
-output "alb_certificate_arn" {
-  description = "ARN of the wildcard certificate for the backend ALB."
-  value       = aws_acm_certificate_validation.this["alb"].certificate_arn
-}

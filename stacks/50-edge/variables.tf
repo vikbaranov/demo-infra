@@ -10,12 +10,7 @@ variable "env" {
 
 variable "region" {
   type        = string
-  description = "AWS region. CloudFront accepts ACM certificates only from us-east-1."
-
-  validation {
-    condition     = var.region == "us-east-1"
-    error_message = "50-edge must run in us-east-1: CloudFront certificates and web ACLs live only there."
-  }
+  description = "AWS region."
 }
 
 variable "layer" {
@@ -41,6 +36,11 @@ variable "price_class" {
 variable "noncurrent_version_expiration_days" {
   type        = number
   description = "Days after which noncurrent versions of frontend objects are deleted."
+}
+
+variable "api_origin_alb_name" {
+  type        = string
+  description = "Name of the backend ALB. The API origin uses its DNS name."
 }
 
 variable "force_destroy" {

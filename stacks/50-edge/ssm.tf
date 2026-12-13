@@ -2,12 +2,11 @@ locals {
   ssm_prefix = "/infra/${var.env}/${var.region}/edge"
 
   ssm_values = {
-    domain              = local.domain
-    api_origin_host     = local.api_origin_host
-    bucket_name         = aws_s3_bucket.frontend.id
-    distribution_id     = aws_cloudfront_distribution.this.id
-    distribution_arn    = aws_cloudfront_distribution.this.arn
-    alb_certificate_arn = aws_acm_certificate_validation.this["alb"].certificate_arn
+    domain           = local.domain
+    api_origin_host  = local.api_origin_host
+    bucket_name      = aws_s3_bucket.frontend.id
+    distribution_id  = aws_cloudfront_distribution.this.id
+    distribution_arn = aws_cloudfront_distribution.this.arn
   }
 }
 
