@@ -44,6 +44,22 @@ override_data {
   }
 }
 
+override_data {
+  target = data.aws_ssm_parameter.alerts_function_arn
+  values = {
+    insecure_value = "arn:aws:lambda:us-east-1:123456789012:function:alerts-telegram"
+  }
+}
+
+# Known at plan time so the KMS event pattern can be decoded.
+override_resource {
+  target          = module.eks.module.kms.aws_kms_key.this
+  override_during = plan
+  values = {
+    arn = "arn:aws:kms:us-east-1:123456789012:key/11111111-1111-1111-1111-111111111111"
+  }
+}
+
 variables {
   env                = "dev"
   region             = "us-east-1"
@@ -66,6 +82,7 @@ variables {
     desired_size   = 2
   }
   control_plane_log_retention_days = 7
+  container_log_retention_days     = 7
 }
 
 run "access_entries" {
@@ -364,5 +381,41 @@ run "ssm_exports" {
   assert {
     condition     = aws_ssm_parameter.eks["cluster_name"].value == "dev-shared" && aws_ssm_parameter.eks["karpenter_interruption_queue_name"].value == "Karpenter-dev-shared"
     error_message = "Known SSM values must match the cluster and queue names."
+  }
+}
+
+run "security_alerts" {
+  command = plan
+
+  assert {
+    condition     = aws_cloudwatch_log_group.containers.name == "/eks/dev-shared/containers" && aws_cloudwatch_log_group.containers.retention_in_days == 7
+    error_message = "The Fluent Bit log group must be per cluster and have a retention."
+  }
+
+  assert {
+    condition = alltrue([
+      for t in ["argocd-server", "Login successful", "login.type=local", "username=admin"] :
+      strcontains(aws_cloudwatch_log_metric_filter.argocd_admin_login.pattern, "\"${t}\"")
+    ])
+    error_message = "The metric filter must match successful local logins of admin on argocd-server."
+  }
+
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.argocd_admin_login.metric_name == "ArgoCDAdminLogin-dev-shared" &&
+      aws_cloudwatch_metric_alarm.argocd_admin_login.threshold == 1 &&
+      aws_cloudwatch_metric_alarm.argocd_admin_login.treat_missing_data == "notBreaching" &&
+      aws_cloudwatch_metric_alarm.argocd_admin_login.alarm_actions == toset(["arn:aws:lambda:us-east-1:123456789012:function:alerts-telegram"])
+    )
+    error_message = "One admin login must raise the alarm and notify the forwarder."
+  }
+
+  assert {
+    condition = (
+      jsondecode(aws_cloudwatch_event_rule.kms_key.event_pattern).detail.eventName == ["DisableKey", "ScheduleKeyDeletion"] &&
+      jsondecode(aws_cloudwatch_event_rule.kms_key.event_pattern).detail.resources.ARN == ["arn:aws:kms:us-east-1:123456789012:key/11111111-1111-1111-1111-111111111111"] &&
+      aws_cloudwatch_event_target.kms_key.arn == "arn:aws:lambda:us-east-1:123456789012:function:alerts-telegram"
+    )
+    error_message = "The KMS rule must match DisableKey and ScheduleKeyDeletion of this cluster's key and notify the forwarder."
   }
 }

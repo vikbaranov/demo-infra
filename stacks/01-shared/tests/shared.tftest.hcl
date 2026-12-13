@@ -14,6 +14,23 @@ override_data {
   }
 }
 
+# Known at plan time so the forwarder policy can be decoded.
+override_resource {
+  target          = aws_secretsmanager_secret.this
+  override_during = plan
+  values = {
+    arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:alertmanager/telegram-AbCdEf"
+  }
+}
+
+override_resource {
+  target          = aws_cloudwatch_log_group.alerts
+  override_during = plan
+  values = {
+    arn = "arn:aws:logs:us-east-1:123456789012:log-group:/aws/lambda/alerts-telegram"
+  }
+}
+
 # Known at plan time so the key policy built from the key ARN can be decoded.
 override_resource {
   target          = aws_kms_key.cosign
@@ -188,11 +205,43 @@ run "ssm_parameters" {
       "/infra/shared/us-east-1/shared/ecr_migrations_url",
       "/infra/shared/us-east-1/shared/ecr_charts_app_url",
       "/infra/shared/us-east-1/shared/cosign_kms_key_arn",
+      "/infra/shared/us-east-1/shared/alerts_function_arn",
       "/infra/shared/us-east-1/shared/secret_argocd_github_app_arn",
       "/infra/shared/us-east-1/shared/secret_argocd_argocd_secret_arn",
       "/infra/shared/us-east-1/shared/secret_alertmanager_telegram_arn",
       "/infra/shared/us-east-1/shared/secret_apps_backend_arn",
     ])
     error_message = "Unexpected SSM parameter names."
+  }
+}
+
+run "alerts_forwarder" {
+  command = plan
+
+  assert {
+    condition     = aws_cloudwatch_log_group.alerts.name == "/aws/lambda/alerts-telegram" && aws_cloudwatch_log_group.alerts.retention_in_days == 30
+    error_message = "The forwarder log group must have a retention."
+  }
+
+  assert {
+    condition = (
+      length(jsondecode(aws_iam_role_policy.alerts.policy).Statement) == 2 &&
+      jsondecode(aws_iam_role_policy.alerts.policy).Statement[0].Action == "secretsmanager:GetSecretValue" &&
+      jsondecode(aws_iam_role_policy.alerts.policy).Statement[0].Resource == "arn:aws:secretsmanager:us-east-1:123456789012:secret:alertmanager/telegram-AbCdEf" &&
+      jsondecode(aws_iam_role_policy.alerts.policy).Statement[1].Resource == "arn:aws:logs:us-east-1:123456789012:log-group:/aws/lambda/alerts-telegram:*"
+    )
+    error_message = "The forwarder may read only the Telegram secret and write only its own log group."
+  }
+
+  assert {
+    condition = (
+      aws_lambda_permission.alarms.principal == "lambda.alarms.cloudwatch.amazonaws.com" &&
+      aws_lambda_permission.alarms.source_arn == "arn:aws:cloudwatch:us-east-1:123456789012:alarm:*" &&
+      aws_lambda_permission.events.principal == "events.amazonaws.com" &&
+      aws_lambda_permission.events.source_arn == "arn:aws:events:us-east-1:123456789012:rule/*" &&
+      aws_lambda_permission.alarms.source_account == "123456789012" &&
+      aws_lambda_permission.events.source_account == "123456789012"
+    )
+    error_message = "Only alarms and rules of this account and region may invoke the forwarder."
   }
 }

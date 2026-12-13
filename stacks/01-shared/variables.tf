@@ -22,3 +22,9 @@ variable "layer" {
     error_message = "layer must match ^[0-9]{2}-[a-z-]+$."
   }
 }
+
+variable "alerts_log_retention_days" {
+  type        = number
+  description = "Retention of the alert forwarder's CloudWatch log group, in days."
+  default     = 30
+}

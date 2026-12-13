@@ -12,3 +12,7 @@ data "aws_ssm_parameter" "private_subnet_ids" {
 data "aws_ssm_parameter" "terraform_apply_role_arn" {
   name = "/infra/shared/${var.region}/bootstrap/terraform_apply_role_arn"
 }
+
+data "aws_ssm_parameter" "alerts_function_arn" {
+  name = "/infra/shared/${var.region}/shared/alerts_function_arn"
+}

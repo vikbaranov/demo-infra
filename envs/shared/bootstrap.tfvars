@@ -5,3 +5,7 @@ github_repo_ids = {
   realworld-backend-go = 1492874581
   demo-helm-charts     = 1492868436
 }
+
+guardduty_enabled         = true
+cloudtrail_enabled        = true
+cloudtrail_retention_days = 90

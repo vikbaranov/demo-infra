@@ -22,3 +22,4 @@ system_node_group = {
 }
 
 control_plane_log_retention_days = 7
+container_log_retention_days     = 7

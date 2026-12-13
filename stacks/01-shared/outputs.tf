@@ -12,3 +12,8 @@ output "secret_arns" {
   description = "Secrets Manager secret ARNs by secret name."
   value       = { for name, s in aws_secretsmanager_secret.this : name => s.arn }
 }
+
+output "alerts_function_arn" {
+  description = "ARN of the Lambda function that forwards alarms and events to Telegram."
+  value       = aws_lambda_function.alerts.arn
+}

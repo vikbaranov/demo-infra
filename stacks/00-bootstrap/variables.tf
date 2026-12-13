@@ -41,3 +41,18 @@ variable "github_repo_ids" {
   })
   description = "Numeric IDs of the repositories trusted by the CI roles (gh api repos/<owner>/<repo> -q .id)."
 }
+
+variable "guardduty_enabled" {
+  type        = bool
+  description = "Create the GuardDuty detector with EKS audit log monitoring. Disable if the account already has one or a policy denies GuardDuty."
+}
+
+variable "cloudtrail_enabled" {
+  type        = bool
+  description = "Create the account trail for management events. Disable if an organization trail already covers the account or a policy denies CloudTrail."
+}
+
+variable "cloudtrail_retention_days" {
+  type        = number
+  description = "Days the trail logs are kept in S3."
+}

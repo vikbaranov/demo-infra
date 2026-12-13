@@ -27,6 +27,9 @@ variables {
     realworld-backend-go = 2
     demo-helm-charts     = 3
   }
+  guardduty_enabled         = true
+  cloudtrail_enabled        = true
+  cloudtrail_retention_days = 90
 }
 
 run "trust_policies" {
@@ -160,5 +163,49 @@ run "ssm_parameters" {
       "/infra/shared/us-east-1/bootstrap/ecr_push_role_arn",
     ])
     error_message = "Unexpected SSM parameter names."
+  }
+}
+run "audit" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_guardduty_detector_feature.eks_audit_logs[0].name == "EKS_AUDIT_LOGS" &&
+      aws_guardduty_detector_feature.eks_audit_logs[0].status == "ENABLED" &&
+      aws_guardduty_detector_feature.runtime_monitoring[0].status == "DISABLED"
+    )
+    error_message = "GuardDuty must monitor EKS audit logs with Runtime Monitoring off."
+  }
+
+  assert {
+    condition = (
+      aws_cloudtrail.this[0].is_multi_region_trail &&
+      aws_cloudtrail.this[0].enable_log_file_validation &&
+      aws_s3_bucket.trail[0].bucket == "demo-cloudtrail-123456789012" &&
+      aws_s3_bucket_lifecycle_configuration.trail[0].rule[0].expiration[0].days == 90
+    )
+    error_message = "Unexpected trail settings."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in jsondecode(aws_s3_bucket_policy.trail[0].policy).Statement :
+      s.Effect == "Deny" || s.Condition.StringEquals["aws:SourceArn"] == "arn:aws:cloudtrail:us-east-1:123456789012:trail/account-audit"
+    ])
+    error_message = "CloudTrail may write to the bucket only for this trail."
+  }
+}
+
+run "audit_disabled" {
+  command = plan
+
+  variables {
+    guardduty_enabled  = false
+    cloudtrail_enabled = false
+  }
+
+  assert {
+    condition     = length(aws_guardduty_detector.this) == 0 && length(aws_cloudtrail.this) == 0 && length(aws_s3_bucket.trail) == 0
+    error_message = "GuardDuty and CloudTrail must be skipped when disabled."
   }
 }

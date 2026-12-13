@@ -109,3 +109,8 @@ variable "control_plane_log_retention_days" {
   type        = number
   description = "Retention of the control plane CloudWatch log group, in days."
 }
+
+variable "container_log_retention_days" {
+  type        = number
+  description = "Retention of the pod log group written by Fluent Bit, in days."
+}
