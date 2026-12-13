@@ -1,6 +1,4 @@
 locals {
-  partition = data.aws_partition.current.partition
-
   # Node security group of every cluster that exported one, keyed by cluster name.
   node_security_group_ids = {
     for i, name in nonsensitive(data.aws_ssm_parameters_by_path.eks.names) :
@@ -81,6 +79,7 @@ module "db" {
   db_name = var.db_name
   port    = 5432
 
+  username                    = "realworld_admin"
   manage_master_user_password = local.db.manage_master_user_password
   storage_encrypted           = local.db.storage_encrypted
   publicly_accessible         = local.db.publicly_accessible
