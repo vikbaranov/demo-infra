@@ -1,17 +1,4 @@
-mock_provider "aws" {
-  mock_data "aws_partition" {
-    defaults = {
-      partition  = "aws"
-      dns_suffix = "amazonaws.com"
-    }
-  }
-
-  mock_data "aws_iam_policy_document" {
-    defaults = {
-      json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
-    }
-  }
-}
+mock_provider "aws" {}
 
 override_data {
   target = data.aws_ssm_parameter.vpc_id
@@ -46,21 +33,19 @@ override_data {
 }
 
 variables {
-  env                         = "dev"
-  region                      = "us-east-1"
-  layer                       = "30-data"
-  db_name                     = "realworld"
-  postgres_version            = "18"
-  instance_class              = "db.t4g.micro"
-  multi_az                    = false
-  allocated_storage           = 20
-  backup_retention_days       = 7
-  deletion_protection         = false
-  skip_final_snapshot         = true
-  log_min_duration_statement  = 500
-  log_retention_days          = 7
-  backup_vault_retention_days = 14
-  backup_vault_force_destroy  = true
+  env                        = "dev"
+  region                     = "us-east-1"
+  layer                      = "30-data"
+  db_name                    = "realworld"
+  postgres_version           = "18"
+  instance_class             = "db.t4g.micro"
+  multi_az                   = false
+  allocated_storage          = 20
+  backup_retention_days      = 7
+  deletion_protection        = false
+  skip_final_snapshot        = true
+  log_min_duration_statement = 500
+  log_retention_days         = 7
 }
 
 run "ingress_per_cluster" {
@@ -147,25 +132,6 @@ run "instance_settings" {
   assert {
     condition     = local.db.cloudwatch_log_group_retention_in_days == 7 && local.db.backup_retention_period == 7
     error_message = "Retention values must come from variables."
-  }
-}
-
-run "backup" {
-  command = plan
-
-  assert {
-    condition     = one([for r in aws_backup_plan.db.rule : one(r.lifecycle).delete_after]) == 14
-    error_message = "Backup retention must come from backup_vault_retention_days."
-  }
-
-  assert {
-    condition     = aws_backup_vault.db.force_destroy == true
-    error_message = "The backup vault must follow backup_vault_force_destroy."
-  }
-
-  assert {
-    condition     = endswith(aws_iam_role_policy_attachment.backup.policy_arn, "/service-role/AWSBackupServiceRolePolicyForBackup")
-    error_message = "The backup role must use the AWS managed backup policy."
   }
 }
 

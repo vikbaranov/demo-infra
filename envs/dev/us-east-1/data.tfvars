@@ -11,6 +11,3 @@ skip_final_snapshot = true
 
 log_min_duration_statement = 500
 log_retention_days         = 7
-
-backup_vault_retention_days = 7
-backup_vault_force_destroy  = true

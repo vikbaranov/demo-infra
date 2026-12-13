@@ -87,13 +87,3 @@ variable "log_retention_days" {
   type        = number
   description = "Retention of the PostgreSQL CloudWatch log groups, in days."
 }
-
-variable "backup_vault_retention_days" {
-  type        = number
-  description = "Retention of daily AWS Backup recovery points, in days."
-}
-
-variable "backup_vault_force_destroy" {
-  type        = bool
-  description = "Delete the backup vault together with its recovery points on destroy."
-}
