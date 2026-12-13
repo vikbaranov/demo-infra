@@ -1,0 +1,152 @@
+name: db-restore-check
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Environment whose database is checked
+        type: choice
+        options: [dev]
+        default: dev
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: db-restore-check-${{ inputs.env || 'dev' }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  ENV_NAME: ${{ inputs.env || 'dev' }}
+  AWS_REGION: us-east-1
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::502321681138:role/restore-check
+          aws-region: ${{ env.AWS_REGION }}
+          role-duration-seconds: 3600
+
+      - name: Read environment
+        run: |
+          path="/infra/${ENV_NAME}/${AWS_REGION}/data"
+          aws ssm get-parameters-by-path --path "$path" \
+            --query 'Parameters[].[Name,Value]' --output text |
+            while IFS=$'\t' read -r name value; do
+              key="${name#"$path/"}"
+              echo "${key^^}=${value}" >> "$GITHUB_ENV"
+            done
+          echo "TEMP_DB=restore-check-${ENV_NAME}-${GITHUB_RUN_ID}" >> "$GITHUB_ENV"
+
+      - name: Restore the latest automated snapshot
+        run: |
+          # shellcheck disable=SC2016 # JMESPath literals use backticks
+          snapshot=$(aws rds describe-db-snapshots \
+            --db-instance-identifier "$DB_INSTANCE_IDENTIFIER" --snapshot-type automated \
+            --query 'reverse(sort_by(DBSnapshots[?Status==`available`], &SnapshotCreateTime))[0].DBSnapshotIdentifier' \
+            --output text)
+          if [ -z "$snapshot" ] || [ "$snapshot" = "None" ]; then
+            echo "::error::no automated snapshot of $DB_INSTANCE_IDENTIFIER"
+            exit 1
+          fi
+          echo "Restoring $snapshot as $TEMP_DB"
+          aws rds restore-db-instance-from-db-snapshot \
+            --db-instance-identifier "$TEMP_DB" \
+            --db-snapshot-identifier "$snapshot" \
+            --db-instance-class "$DB_INSTANCE_CLASS" \
+            --db-subnet-group-name "$DB_SUBNET_GROUP_NAME" \
+            --db-parameter-group-name "$DB_PARAMETER_GROUP_NAME" \
+            --vpc-security-group-ids "$RESTORE_CHECK_DB_SECURITY_GROUP_ID" \
+            --no-publicly-accessible --no-multi-az --no-deletion-protection \
+            --tags Key=purpose,Value=restore-check Key=env,Value="$ENV_NAME" \
+            --output text --query 'DBInstance.DBInstanceArn'
+          aws rds wait db-instance-available --db-instance-identifier "$TEMP_DB"
+
+      - name: Set a fresh master password
+        run: |
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          aws secretsmanager put-secret-value --secret-id "$RESTORE_CHECK_SECRET_ARN" \
+            --secret-string "$password" --output text --query VersionId
+          aws rds modify-db-instance --db-instance-identifier "$TEMP_DB" \
+            --master-user-password "$password" --backup-retention-period 0 --apply-immediately \
+            --output text --query 'DBInstance.DBInstanceStatus'
+          # shellcheck disable=SC2016 # JMESPath literals use backticks
+          for _ in $(seq 1 80); do
+            sleep 15
+            ready=$(aws rds describe-db-instances --db-instance-identifier "$TEMP_DB" --output text \
+              --query 'DBInstances[0].[DBInstanceStatus==`available` && BackupRetentionPeriod==`0` && PendingModifiedValues.MasterUserPassword==`null`]')
+            [ "$ready" = "True" ] && exit 0
+          done
+          echo "::error::$TEMP_DB did not apply the new password in time"
+          exit 1
+
+      - name: Run the smoke query
+        run: |
+          read -r host port user < <(aws rds describe-db-instances --db-instance-identifier "$TEMP_DB" --output text \
+            --query 'DBInstances[0].[Endpoint.Address,Endpoint.Port,MasterUsername]')
+          overrides=$(jq -nc --arg host "$host" --arg port "$port" --arg user "$user" --arg db "$DB_NAME" \
+            '{containerOverrides: [{name: "smoke", environment: [
+              {name: "PGHOST", value: $host}, {name: "PGPORT", value: $port},
+              {name: "PGUSER", value: $user}, {name: "PGDATABASE", value: $db}]}]}')
+          network=$(jq -nc --argjson subnets "$RESTORE_CHECK_SUBNET_IDS" --arg sg "$RESTORE_CHECK_TASK_SECURITY_GROUP_ID" \
+            '{awsvpcConfiguration: {subnets: $subnets, securityGroups: [$sg], assignPublicIp: "DISABLED"}}')
+          task=$(aws ecs run-task --cluster "$RESTORE_CHECK_CLUSTER" --task-definition "$RESTORE_CHECK_TASK_DEFINITION" \
+            --launch-type FARGATE --network-configuration "$network" --overrides "$overrides" \
+            --query 'tasks[0].taskArn' --output text)
+          echo "TASK_ARN=$task" >> "$GITHUB_ENV"
+          aws ecs wait tasks-stopped --cluster "$RESTORE_CHECK_CLUSTER" --tasks "$task"
+
+          aws logs get-log-events --log-group-name "$RESTORE_CHECK_LOG_GROUP" \
+            --log-stream-name "smoke/smoke/${task##*/}" --query 'events[].message' --output text || true
+          read -r code reason < <(aws ecs describe-tasks --cluster "$RESTORE_CHECK_CLUSTER" --tasks "$task" --output text \
+            --query 'tasks[0].[containers[0].exitCode,stoppedReason]')
+          echo "exit code: $code, stopped reason: $reason"
+          [ "$code" = "0" ]
+
+      # Fresh credentials: the session may have expired during a slow restore.
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        if: always()
+        with:
+          role-to-assume: arn:aws:iam::502321681138:role/restore-check
+          aws-region: ${{ env.AWS_REGION }}
+          role-duration-seconds: 3600
+
+      - name: Delete the temporary instance
+        if: always()
+        run: |
+          if [ -n "${TASK_ARN:-}" ]; then
+            aws ecs stop-task --cluster "$RESTORE_CHECK_CLUSTER" --task "$TASK_ARN" --output text --query 'task.lastStatus' || true
+          fi
+          # Also removes leftovers of runs whose runner was lost.
+          leftovers=$(aws rds describe-db-instances --output text \
+            --query "DBInstances[?starts_with(DBInstanceIdentifier, 'restore-check-${ENV_NAME}-')].DBInstanceIdentifier")
+          for id in $leftovers; do
+            echo "Deleting $id"
+            # Deletion is refused while the instance is still being created or modified.
+            for _ in $(seq 1 60); do
+              aws rds delete-db-instance --db-instance-identifier "$id" --skip-final-snapshot \
+                --delete-automated-backups --output text --query 'DBInstance.DBInstanceStatus' && break
+              sleep 30
+            done
+          done
+          for id in $leftovers; do
+            aws rds wait db-instance-deleted --db-instance-identifier "$id"
+          done
+          remaining=$(aws rds describe-db-instances --output text \
+            --query "DBInstances[?starts_with(DBInstanceIdentifier, 'restore-check-${ENV_NAME}-')].DBInstanceIdentifier")
+          if [ -n "$remaining" ]; then
+            echo "::error::temporary instances still present: $remaining"
+            exit 1
+          fi

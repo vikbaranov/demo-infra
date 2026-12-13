@@ -87,3 +87,13 @@ variable "log_retention_days" {
   type        = number
   description = "Retention of the PostgreSQL CloudWatch log groups, in days."
 }
+
+variable "restore_check_image" {
+  type        = string
+  description = "PostgreSQL client image of the restore check task, pinned by digest."
+
+  validation {
+    condition     = can(regex("@sha256:[0-9a-f]{64}$", var.restore_check_image))
+    error_message = "restore_check_image must be pinned by digest."
+  }
+}

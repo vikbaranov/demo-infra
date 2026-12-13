@@ -11,3 +11,7 @@ data "aws_ssm_parameters_by_path" "eks" {
   path      = "/infra/${var.env}/${var.region}/eks/"
   recursive = true
 }
+
+data "aws_ssm_parameter" "private_subnet_ids" {
+  name = "/infra/${var.env}/${var.region}/network/private_subnet_ids"
+}

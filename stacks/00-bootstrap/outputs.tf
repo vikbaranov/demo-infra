@@ -17,3 +17,8 @@ output "ecr_push_role_arn" {
   description = "ARN of the role assumed by image and chart publishing workflows."
   value       = aws_iam_role.ecr_push.arn
 }
+
+output "restore_check_role_arn" {
+  description = "ARN of the role assumed by the database restore check workflow."
+  value       = aws_iam_role.restore_check.arn
+}

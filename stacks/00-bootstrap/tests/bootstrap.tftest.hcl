@@ -158,7 +158,57 @@ run "ssm_parameters" {
       "/infra/shared/us-east-1/bootstrap/terraform_plan_role_arn",
       "/infra/shared/us-east-1/bootstrap/terraform_apply_role_arn",
       "/infra/shared/us-east-1/bootstrap/ecr_push_role_arn",
+      "/infra/shared/us-east-1/bootstrap/restore_check_role_arn",
     ])
     error_message = "Unexpected SSM parameter names."
+  }
+}
+run "restore_check_role" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_iam_role.restore_check.name == "restore-check" &&
+      aws_iam_role.restore_check.max_session_duration == 3600 &&
+      jsondecode(aws_iam_role.restore_check.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == ["repo:vikbaranov@100/demo-infra@1:ref:refs/heads/main"] &&
+      jsondecode(aws_iam_role.restore_check.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:aud"] == "sts.amazonaws.com"
+    )
+    error_message = "restore-check trust must allow only main of demo-infra."
+  }
+
+  # Every write action is limited to restore-check-* resources; only describes use "*".
+  assert {
+    condition = alltrue([
+      for s in jsondecode(aws_iam_role_policy.restore_check.policy).Statement :
+      s.Effect == "Allow" && (
+        s.Resource != "*" || alltrue([for a in flatten([s.Action]) : startswith(a, "rds:Describe")])
+      )
+    ])
+    error_message = "Only rds:Describe* may use Resource \"*\"."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in jsondecode(aws_iam_role_policy.restore_check.policy).Statement :
+      alltrue([
+        for r in flatten([s.Resource]) : strcontains(r, "restore-check")
+      ]) if contains(["ManageTemporaryInstance", "SetPassword", "RunSmokeQuery", "WatchSmokeQuery", "PassTaskRole", "ReadSmokeQueryLogs"], s.Sid)
+    ])
+    error_message = "Modify, delete, ECS, PassRole, secret and log access must be scoped to restore-check resources."
+  }
+
+  assert {
+    condition = (
+      [for s in jsondecode(aws_iam_role_policy.restore_check.policy).Statement : s.Condition.StringEquals["iam:PassedToService"] if s.Sid == "PassTaskRole"] == ["ecs-tasks.amazonaws.com"]
+    )
+    error_message = "The role may pass restore-check roles only to ECS tasks."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in jsondecode(aws_iam_role_policy.restore_check.policy).Statement :
+      !contains(flatten([s.Action]), "secretsmanager:GetSecretValue")
+    ])
+    error_message = "The workflow must not read secrets."
   }
 }

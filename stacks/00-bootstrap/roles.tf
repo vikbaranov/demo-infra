@@ -77,6 +77,21 @@ locals {
     ]
   })
 
+  restore_check_trust = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Principal = { Federated = local.oidc_arn }
+      Condition = {
+        StringEquals = {
+          "${local.oidc_host}:aud" = "sts.amazonaws.com"
+          "${local.oidc_host}:sub" = ["${local.gh_repo["demo-infra"]}:ref:refs/heads/main"]
+        }
+      }
+    }]
+  })
+
   # Plan runs with read-only access; it still has to take the S3 state lock file.
   plan_lock_policy = jsonencode({
     Version = "2012-10-17"
@@ -107,6 +122,79 @@ locals {
           "ecr:UploadLayerPart",
         ]
         Resource = [for r in local.ecr_repos : "${local.ecr_arn}/${r}"]
+      },
+    ]
+  })
+
+  # Everything the check creates is named restore-check-*; the 30-data layer of each environment owns the rest.
+  restore_check_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "ReadEnvironment"
+        Effect   = "Allow"
+        Action   = "ssm:GetParametersByPath"
+        Resource = "arn:aws:ssm:*:${local.account_id}:parameter/infra/*/*/data"
+      },
+      {
+        Sid      = "Describe"
+        Effect   = "Allow"
+        Action   = ["rds:DescribeDBInstances", "rds:DescribeDBSnapshots"]
+        Resource = "*"
+      },
+      {
+        Sid    = "Restore"
+        Effect = "Allow"
+        Action = ["rds:RestoreDBInstanceFromDBSnapshot", "rds:AddTagsToResource"]
+        Resource = [
+          "arn:aws:rds:*:${local.account_id}:db:restore-check-*",
+          "arn:aws:rds:*:${local.account_id}:snapshot:rds:*",
+          "arn:aws:rds:*:${local.account_id}:subgrp:*",
+          "arn:aws:rds:*:${local.account_id}:pg:*",
+          "arn:aws:rds:*:${local.account_id}:og:*",
+        ]
+      },
+      {
+        Sid      = "ManageTemporaryInstance"
+        Effect   = "Allow"
+        Action   = ["rds:ModifyDBInstance", "rds:DeleteDBInstance"]
+        Resource = "arn:aws:rds:*:${local.account_id}:db:restore-check-*"
+      },
+      {
+        Sid      = "SetPassword"
+        Effect   = "Allow"
+        Action   = "secretsmanager:PutSecretValue"
+        Resource = "arn:aws:secretsmanager:*:${local.account_id}:secret:restore-check/*"
+      },
+      {
+        Sid      = "RunSmokeQuery"
+        Effect   = "Allow"
+        Action   = "ecs:RunTask"
+        Resource = "arn:aws:ecs:*:${local.account_id}:task-definition/restore-check-*:*"
+        Condition = {
+          ArnLike = { "ecs:cluster" = "arn:aws:ecs:*:${local.account_id}:cluster/restore-check-*" }
+        }
+      },
+      {
+        Sid      = "WatchSmokeQuery"
+        Effect   = "Allow"
+        Action   = ["ecs:DescribeTasks", "ecs:StopTask"]
+        Resource = "arn:aws:ecs:*:${local.account_id}:task/restore-check-*/*"
+      },
+      {
+        Sid      = "PassTaskRole"
+        Effect   = "Allow"
+        Action   = "iam:PassRole"
+        Resource = "arn:aws:iam::${local.account_id}:role/restore-check-*"
+        Condition = {
+          StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" }
+        }
+      },
+      {
+        Sid      = "ReadSmokeQueryLogs"
+        Effect   = "Allow"
+        Action   = "logs:GetLogEvents"
+        Resource = "arn:aws:logs:*:${local.account_id}:log-group:/ecs/restore-check-*:log-stream:*"
       },
     ]
   })
@@ -151,4 +239,16 @@ resource "aws_iam_role_policy" "ecr_push" {
   name   = "ecr-push"
   role   = aws_iam_role.ecr_push.id
   policy = local.ecr_push_policy
+}
+
+resource "aws_iam_role" "restore_check" {
+  name                 = "restore-check"
+  assume_role_policy   = local.restore_check_trust
+  max_session_duration = local.max_session
+}
+
+resource "aws_iam_role_policy" "restore_check" {
+  name   = "restore-check"
+  role   = aws_iam_role.restore_check.id
+  policy = local.restore_check_policy
 }
