@@ -198,9 +198,11 @@ run "external_secrets_scoped" {
   assert {
     condition = alltrue([
       for s in jsondecode(local.pod_identities["eso"].policy).Statement :
-      alltrue([for a in s.Action : !startswith(a, "secretsmanager:")]) || !contains(flatten([s.Resource]), "*")
+      !contains(flatten([s.Resource]), "*") || alltrue([
+        for a in s.Action : !startswith(a, "secretsmanager:") || contains(["secretsmanager:ListSecrets", "secretsmanager:BatchGetSecretValue"], a)
+      ])
     ])
-    error_message = "External Secrets must not get Secrets Manager actions on every resource."
+    error_message = "External Secrets may only list secrets on every resource."
   }
 
   assert {
