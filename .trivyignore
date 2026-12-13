@@ -1,0 +1,8 @@
+# EKS public endpoint is limited to admin_cidrs; the private endpoint is enabled as well.
+AWS-0040
+# EKS nodes need outbound internet through NAT (images, AWS APIs).
+AWS-0104
+# The frontend bucket holds public static files served by CloudFront; SSE-S3 is enough.
+AWS-0132
+# The distribution has no WAF.
+AWS-0011

@@ -51,5 +51,9 @@ This guide adds an environment, for example `staging`. An environment has its ow
    ```
 
 9. After each layer, do the checks in [Bootstrap from scratch](bootstrap-from-scratch.md).
+10. Add the environment to CI:
+    1. In `.github/workflows/terraform.yml`, copy the job `dev` and the filter `dev`. Change `dev` to `<env>` in the copy.
+    2. In GitHub, create the environment `<env>`.
+    3. In `stacks/00-bootstrap`, add `<env>` to the trust policy of the `terraform-apply` role. Apply `00-bootstrap`.
 
 The commands use the default `REGION=us-east-1`. `REGION` selects the directory `envs/<env>/<region>/` and the state key. The `region` value in `env.tfvars` sets the AWS region. Keep them equal.

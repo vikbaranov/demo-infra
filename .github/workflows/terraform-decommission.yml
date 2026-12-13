@@ -1,0 +1,72 @@
+name: terraform-decommission
+
+# Removes a cluster: destroys its 40-platform and 20-eks states, then re-applies 30-data,
+# which drops the database access of the removed cluster. Its tfvars file is deleted afterwards in a PR.
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Environment
+        type: choice
+        options: [dev]
+      region:
+        description: Region
+        type: string
+        default: us-east-1
+      cluster:
+        description: Cluster name (envs/<env>/<region>/clusters/<cluster>.tfvars)
+        type: string
+        required: true
+      confirm:
+        description: Type the cluster name again to confirm
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  decommission:
+    name: decommission ${{ inputs.env }}/${{ inputs.region }}/${{ inputs.cluster }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TF_IN_AUTOMATION: "1"
+      TARGET_ENV: ${{ inputs.env }}
+      TARGET_REGION: ${{ inputs.region }}
+      TARGET_CLUSTER: ${{ inputs.cluster }}
+      CONFIRM: ${{ inputs.confirm }}
+    steps:
+      - name: Check confirmation
+        run: |
+          [[ $TARGET_REGION =~ ^[a-z0-9-]+$ && $TARGET_CLUSTER =~ ^[a-z0-9-]+$ ]] || { echo "::error::invalid region or cluster name"; exit 1; }
+          [ "$CONFIRM" = "$TARGET_CLUSTER" ] || { echo "::error::confirmation does not match the cluster name"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/terraform
+        with:
+          role-arn: ${{ vars.TERRAFORM_APPLY_ROLE_ARN }}
+      # CI has no access to the cluster API. The Kubernetes objects of 40-platform disappear
+      # with the cluster, so they are only removed from state; the AWS resources are destroyed.
+      - name: destroy 40-platform
+        run: |
+          args=(LAYER=40-platform ENV="$TARGET_ENV" REGION="$TARGET_REGION" CLUSTER="$TARGET_CLUSTER")
+          k8s=$(make -s state "${args[@]}" TF_ARGS=list | grep -E '^(helm_release|kubernetes_[a-z0-9_]+)\.' || true)
+          [ -z "$k8s" ] || make state "${args[@]}" TF_ARGS="rm ${k8s//$'\n'/ }"
+          make destroy "${args[@]}" TF_ARGS=-auto-approve
+      - name: destroy 20-eks
+        run: make destroy LAYER=20-eks ENV="$TARGET_ENV" REGION="$TARGET_REGION" CLUSTER="$TARGET_CLUSTER" TF_ARGS=-auto-approve
+      - name: apply 30-data
+        run: make apply LAYER=30-data ENV="$TARGET_ENV" REGION="$TARGET_REGION" TF_ARGS=-auto-approve

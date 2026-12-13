@@ -40,6 +40,7 @@ This guide adds an EKS cluster to an environment that already exists. The new cl
     ```
 
 11. Make sure that the database security group `<env>-postgres-*` has an inbound rule `PostgreSQL from nodes of <name>`.
+12. In `.github/workflows/terraform.yml`, copy the step `eks` of the job `<env>` and change the cluster name in `key` and in the var file. Otherwise CI does not plan or apply `20-eks` of the new cluster.
 
 ## Why `30-data` must be applied again
 

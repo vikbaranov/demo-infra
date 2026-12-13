@@ -17,7 +17,10 @@ Each layer is a root module with its own state.
 | `40-platform` | `<env>`, one state for each cluster | `<env>/<region>/40-platform/<cluster>.tfstate` |
 | `50-edge` | `<env>` | `<env>/<region>/50-edge.tfstate` |
 
-Apply one layer at a time with `make apply LAYER=<layer>`. Environment and cluster layers also need `ENV=<env>`, and cluster layers need `CLUSTER=<cluster>`. See [Makefile](reference/makefile.md). Apply the layers in the order of their numbers.
+Apply the layers in the order of their numbers:
+
+- On a push to `main`, the `terraform` workflow runs one job for each changed group of layers. The `shared` job applies `00`, `01` and `05`. Then the `dev` job applies `10`, `20`, `30` and `50`.
+- CI cannot reach the cluster API. Apply `40-platform` with `make apply LAYER=40-platform ENV=<env> CLUSTER=<cluster>`. See [Makefile](reference/makefile.md).
 
 ## Dependencies
 
