@@ -21,6 +21,11 @@ data "aws_ssm_parameter" "github_app_secret_arn" {
   name = "/infra/shared/${var.region}/shared/secret_argocd_github_app_arn"
 }
 
+data "aws_ssm_parameters_by_path" "edge_backends" {
+  path      = "/infra/${var.env}/${var.region}/edge/backends/"
+  recursive = true
+}
+
 ephemeral "aws_secretsmanager_secret_version" "github_app" {
   secret_id = data.aws_ssm_parameter.github_app_secret_arn.insecure_value
 }
@@ -33,4 +38,13 @@ locals {
   cluster_ca_data  = data.aws_ssm_parameter.eks["cluster_certificate_authority_data"].insecure_value
 
   vpc_id = data.aws_ssm_parameter.vpc_id.insecure_value
+
+  # A by-path read marks all values as sensitive. These values are not secrets.
+  # The parameter name ends with <backend>/<key>.
+  target_group_arns = {
+    for name, value in zipmap(
+      data.aws_ssm_parameters_by_path.edge_backends.names,
+      nonsensitive(data.aws_ssm_parameters_by_path.edge_backends.values),
+    ) : reverse(split("/", name))[1] => value if endswith(name, "/target_group_arn")
+  }
 }

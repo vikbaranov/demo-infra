@@ -74,12 +74,15 @@ resource "kubernetes_secret_v1" "cluster" {
       cluster                          = var.cluster_name
       region                           = var.region
     }
-    annotations = {
-      aws_account_id               = local.account_id
-      vpc_id                       = local.vpc_id
-      karpenter_node_role          = data.aws_ssm_parameter.eks["karpenter_node_role_name"].insecure_value
-      karpenter_interruption_queue = data.aws_ssm_parameter.eks["karpenter_interruption_queue_name"].insecure_value
-    }
+    annotations = merge(
+      {
+        aws_account_id               = local.account_id
+        vpc_id                       = local.vpc_id
+        karpenter_node_role          = data.aws_ssm_parameter.eks["karpenter_node_role_name"].insecure_value
+        karpenter_interruption_queue = data.aws_ssm_parameter.eks["karpenter_interruption_queue_name"].insecure_value
+      },
+      { for name, arn in local.target_group_arns : "target_group_arn.${name}" => arn },
+    )
   }
 
   data = {

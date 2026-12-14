@@ -66,6 +66,20 @@ override_data {
   }
 }
 
+override_data {
+  target = data.aws_ssm_parameters_by_path.edge_backends
+  values = {
+    names = [
+      "/infra/dev/us-east-1/edge/backends/backend/port",
+      "/infra/dev/us-east-1/edge/backends/backend/target_group_arn",
+    ]
+    values = [
+      "8080",
+      "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/dev-backend/0123456789abcdef",
+    ]
+  }
+}
+
 variables {
   env                  = "dev"
   region               = "us-east-1"
@@ -99,8 +113,9 @@ run "cluster_secret" {
       vpc_id                       = "vpc-0123456789abcdef0"
       karpenter_node_role          = "Karpenter-dev-shared-node"
       karpenter_interruption_queue = "Karpenter-dev-shared"
+      "target_group_arn.backend"   = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/dev-backend/0123456789abcdef"
     })
-    error_message = "The cluster secret annotations must come from the caller identity and the SSM parameters."
+    error_message = "The cluster secret annotations must come from the caller identity and the SSM parameters, with one target group ARN for each backend."
   }
 
   assert {

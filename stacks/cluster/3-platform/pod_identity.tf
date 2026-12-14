@@ -1,6 +1,42 @@
 locals {
   secrets_arn_prefix = "arn:${local.partition}:secretsmanager:${var.region}:${local.account_id}:secret"
 
+  # The controller only binds pods to target groups that the edge stack owns.
+  lbc_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "DescribeTargets"
+        Effect = "Allow"
+        Action = [
+          "elasticloadbalancing:DescribeTargetGroups",
+          "elasticloadbalancing:DescribeTargetGroupAttributes",
+          "elasticloadbalancing:DescribeTargetHealth",
+        ]
+        Resource = "*"
+      },
+      {
+        Sid      = "RegisterTargets"
+        Effect   = "Allow"
+        Action   = ["elasticloadbalancing:RegisterTargets", "elasticloadbalancing:DeregisterTargets"]
+        Resource = ["arn:${local.partition}:elasticloadbalancing:${var.region}:${local.account_id}:targetgroup/${var.env}-*/*"]
+      },
+      {
+        Sid    = "DescribeNetwork"
+        Effect = "Allow"
+        Action = [
+          "ec2:DescribeAvailabilityZones",
+          "ec2:DescribeInstances",
+          "ec2:DescribeNetworkInterfaces",
+          "ec2:DescribeSecurityGroups",
+          "ec2:DescribeSubnets",
+          "ec2:DescribeVpcs",
+        ]
+        Resource = "*"
+      },
+    ]
+  })
+
   pod_identities = {
     eso = {
       namespace       = "external-secrets"
@@ -12,13 +48,24 @@ locals {
             Sid    = "ReadSecrets"
             Effect = "Allow"
             Action = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
-            # rds!* covers the master user secrets that RDS creates and rotates.
             Resource = [
               "${local.secrets_arn_prefix}:argocd/*",
               "${local.secrets_arn_prefix}:alertmanager/*",
-              "${local.secrets_arn_prefix}:apps/*",
-              "${local.secrets_arn_prefix}:rds!*",
+              "${local.secrets_arn_prefix}:apps/${var.env}/*",
             ]
+          },
+          {
+            # rds!* covers the master user secrets that RDS creates and rotates.
+            # RDS puts the ARN of the database instance in a tag of each secret.
+            Sid      = "ReadDatabaseSecrets"
+            Effect   = "Allow"
+            Action   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
+            Resource = ["${local.secrets_arn_prefix}:rds!*"]
+            Condition = {
+              StringLike = {
+                "secretsmanager:ResourceTag/aws:rds:primaryDBInstanceArn" = "arn:${local.partition}:rds:${var.region}:${local.account_id}:db:${var.env}-*"
+              }
+            }
           },
           {
             Sid      = "FindSecrets"
@@ -52,7 +99,7 @@ locals {
     lbc = {
       namespace       = "kube-system"
       service_account = "aws-load-balancer-controller"
-      policy          = null
+      policy          = local.lbc_policy
     }
 
     fluent-bit = {
@@ -152,10 +199,8 @@ module "pod_identity" {
 
   name = "${var.cluster_name}-${each.key}"
 
-  attach_aws_lb_controller_policy = each.key == "lbc"
-
-  attach_custom_policy    = each.value.policy != null
-  source_policy_documents = each.value.policy != null ? [each.value.policy] : []
+  attach_custom_policy    = true
+  source_policy_documents = [each.value.policy]
 
   associations = {
     this = {
