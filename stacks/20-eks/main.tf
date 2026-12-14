@@ -2,8 +2,12 @@ locals {
   partition = data.aws_partition.current.partition
 
   terraform_apply_arn = data.aws_ssm_parameter.terraform_apply_role_arn.insecure_value
+  terraform_plan_arn  = data.aws_ssm_parameter.terraform_plan_role_arn.insecure_value
 
-  cluster_admins = { for arn in var.cluster_admin_arns : reverse(split("/", arn))[0] => arn }
+  cluster_admins = {
+    for arn in var.cluster_admin_arns : reverse(split("/", arn))[0] => arn
+    if !contains([local.terraform_apply_arn, local.terraform_plan_arn], arn)
+  }
 
   # Cluster-level module arguments, grouped so the tests can read them.
   cluster = {
@@ -11,9 +15,10 @@ locals {
     # An implicit creator entry would duplicate its cluster_admin_arns entry (ResourceInUseException).
     enable_cluster_creator_admin_permissions = false
 
-    endpoint_private_access      = true
-    endpoint_public_access       = true
-    endpoint_public_access_cidrs = var.admin_cidrs
+    endpoint_private_access = true
+    endpoint_public_access  = true
+    # GitHub-hosted runners have no fixed IP addresses. Access entries control who can use the API.
+    endpoint_public_access_cidrs = ["0.0.0.0/0"]
 
     enabled_log_types                      = ["api", "audit", "authenticator"]
     cloudwatch_log_group_retention_in_days = var.control_plane_log_retention_days
@@ -71,6 +76,33 @@ locals {
       access_scope = { type = "cluster" }
     }
   }
+
+  # Helm keeps releases in Secrets, so the plan role needs a view policy that can read them.
+  view_access_policy = {
+    admin_view = {
+      policy_arn   = "arn:${local.partition}:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy"
+      access_scope = { type = "cluster" }
+    }
+  }
+
+  access_entries = merge(
+    {
+      for name, arn in local.cluster_admins : name => {
+        principal_arn       = arn
+        policy_associations = local.admin_access_policy
+      }
+    },
+    {
+      ci-apply = {
+        principal_arn       = local.terraform_apply_arn
+        policy_associations = local.admin_access_policy
+      }
+      ci-plan = {
+        principal_arn       = local.terraform_plan_arn
+        policy_associations = local.view_access_policy
+      }
+    },
+  )
 }
 
 # Role only; the Pod Identity association is created by the add-on.
@@ -95,12 +127,7 @@ module "eks" {
   authentication_mode                      = local.cluster.authentication_mode
   enable_cluster_creator_admin_permissions = local.cluster.enable_cluster_creator_admin_permissions
 
-  access_entries = {
-    for name, arn in local.cluster_admins : name => {
-      principal_arn       = arn
-      policy_associations = local.admin_access_policy
-    }
-  }
+  access_entries = local.access_entries
 
   endpoint_private_access      = local.cluster.endpoint_private_access
   endpoint_public_access       = local.cluster.endpoint_public_access

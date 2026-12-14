@@ -118,27 +118,26 @@ The code expects these items. Terraform does not create them.
 ### 7. Apply `20-eks`
 
 1. In `envs/dev/us-east-1/clusters/dev-shared.tfvars`, add your IAM user or role ARN to `cluster_admin_arns`.
-2. Add your public IP address as a `/32` CIDR block to `admin_cidrs`.
-3. If you change `kubernetes_version`, print new add-on versions and copy them to `addon_versions`:
+2. If you change `kubernetes_version`, print new add-on versions and copy them to `addon_versions`:
 
    ```sh
    scripts/eks-addon-versions.sh <kubernetes_version>
    ```
 
-4. Apply the layer:
+3. Apply the layer:
 
    ```sh
    make apply LAYER=20-eks ENV=dev CLUSTER=dev-shared
    ```
 
-5. Make sure that you can connect to the cluster:
+4. Make sure that you can connect to the cluster:
 
    ```sh
    aws eks update-kubeconfig --name dev-shared --region us-east-1
    kubectl get nodes
    ```
 
-6. Make sure that the parameters exist under `/infra/dev/us-east-1/eks/dev-shared/`.
+5. Make sure that the parameters exist under `/infra/dev/us-east-1/eks/dev-shared/`.
 
 ### 8. Apply `30-data`
 

@@ -20,7 +20,7 @@ Thus destroy `50-edge` first. Then delete the Kubernetes objects. Then destroy `
 ## Before you start
 
 - Set `AWS_PROFILE=<profile>` for an identity with admin access.
-- Make sure that your IAM identity is in `cluster_admin_arns` and your IP address is in `admin_cidrs`.
+- Make sure that your IAM identity is in `cluster_admin_arns`.
 - Connect `kubectl` to the cluster:
 
   ```sh
