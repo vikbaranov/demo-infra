@@ -133,6 +133,14 @@ run "permissions" {
   }
 
   assert {
+    condition = (
+      jsondecode(aws_iam_role_policy.terraform_plan_secrets.policy).Statement[0].Action == ["secretsmanager:GetSecretValue"] &&
+      jsondecode(aws_iam_role_policy.terraform_plan_secrets.policy).Statement[0].Resource == ["arn:aws:secretsmanager:us-east-1:123456789012:secret:argocd/github-app-*"]
+    )
+    error_message = "terraform-plan must read only the secret argocd/github-app."
+  }
+
+  assert {
     condition     = endswith(aws_iam_role_policy_attachment.terraform_apply_admin.policy_arn, ":policy/AdministratorAccess")
     error_message = "terraform-apply must use AdministratorAccess."
   }

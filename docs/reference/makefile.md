@@ -44,7 +44,7 @@ AWS credentials come only from the environment, for example `AWS_PROFILE=<profil
 |---|---|
 | Shared (`SHARED_LAYERS`) | `00-bootstrap`, `01-shared`, `05-dns` |
 | Environment (`REGIONAL_LAYERS`) | `10-network`, `30-data`, `50-edge` |
-| Cluster (`CLUSTER_LAYERS`) | `20-eks`, `40-platform` |
+| Cluster (`CLUSTER_LAYERS`) | `20-eks`, `40-platform`, `45-gitops` |
 
 ## State keys
 
@@ -76,7 +76,8 @@ The `Makefile` also adds `-var=layer=<layer>` to all layers.
 | `10-network` | `env.tfvars`, `network.tfvars` |
 | `20-eks` | `env.tfvars`, `clusters/<cluster>.tfvars` |
 | `30-data` | `env.tfvars`, `data.tfvars` |
-| `40-platform` | `env.tfvars`, `platform.tfvars`, `clusters/<cluster>.tfvars` |
+| `40-platform` | `env.tfvars`, `clusters/<cluster>.tfvars` |
+| `45-gitops` | `env.tfvars`, `gitops.tfvars`, `clusters/<cluster>.tfvars` |
 | `50-edge` | `env.tfvars`, `edge.tfvars` |
 
 ## Errors
@@ -86,7 +87,7 @@ The `Makefile` also adds `-var=layer=<layer>` to all layers.
 | `LAYER= is required` | `LAYER` is not set. |
 | `unknown layer: <layer>` | `LAYER` is not in a layer type. |
 | `CLUSTER= is required for layer <layer>` | A cluster layer has no `CLUSTER`. |
-| `CLUSTER= is only allowed for layers: 20-eks 40-platform` | `CLUSTER` is set for a shared or environment layer. |
+| `CLUSTER= is only allowed for layers: 20-eks 40-platform 45-gitops` | `CLUSTER` is set for a shared or environment layer. |
 | `ENV= is required for layer <layer>` | An environment or cluster layer has no `ENV`. |
 | `ENV=shared is not allowed for layer <layer>` | `ENV=shared` is set for an environment or cluster layer. |
 | `missing file clusters/<cluster>.tfvars (...)` | The cluster file does not exist. |
@@ -97,7 +98,7 @@ The `Makefile` also adds `-var=layer=<layer>` to all layers.
 make plan LAYER=00-bootstrap
 make apply LAYER=10-network ENV=dev
 make apply LAYER=20-eks ENV=dev CLUSTER=dev-shared
-make apply LAYER=40-platform ENV=dev CLUSTER=dev-shared TF_ARGS=-auto-approve
+make apply LAYER=45-gitops ENV=dev CLUSTER=dev-shared TF_ARGS=-auto-approve
 make plan LAYER=50-edge ENV=dev DRY_RUN=1
-make state LAYER=40-platform ENV=dev CLUSTER=dev-shared TF_ARGS=list
+make state LAYER=45-gitops ENV=dev CLUSTER=dev-shared TF_ARGS=list
 ```

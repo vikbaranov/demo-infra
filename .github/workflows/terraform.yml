@@ -2,7 +2,6 @@ name: terraform
 
 # Pull request: checks and a plan of the changed environments, posted as PR comments.
 # Push to main: apply, layer by layer. Schedule: plan everything and fail on drift.
-# 40-platform is applied by hand: CI has no access to the cluster API.
 on:
   pull_request:
   push:
@@ -80,6 +79,8 @@ jobs:
               - stacks/10-network/**
               - stacks/20-eks/**
               - stacks/30-data/**
+              - stacks/40-platform/**
+              - stacks/45-gitops/**
               - stacks/50-edge/**
               - envs/dev/**
               - .github/**
@@ -184,6 +185,28 @@ jobs:
           arg-backend-config: ../../envs/dev/backend.hcl,key=dev/us-east-1/30-data.tfstate
           arg-var-file: ../../envs/dev/us-east-1/env.tfvars,../../envs/dev/us-east-1/data.tfvars
           arg-var: layer=30-data
+          command: ${{ env.COMMAND }}
+          arg-auto-approve: ${{ env.APPLY }}
+          arg-lock: ${{ env.LOCK }}
+          upload-plan: false
+      - id: platform
+        uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
+        with:
+          working-directory: stacks/40-platform
+          arg-backend-config: ../../envs/dev/backend.hcl,key=dev/us-east-1/40-platform/dev-shared.tfstate
+          arg-var-file: ../../envs/dev/us-east-1/env.tfvars,../../envs/dev/us-east-1/clusters/dev-shared.tfvars
+          arg-var: layer=40-platform
+          command: ${{ env.COMMAND }}
+          arg-auto-approve: ${{ env.APPLY }}
+          arg-lock: ${{ env.LOCK }}
+          upload-plan: false
+      - id: gitops
+        uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
+        with:
+          working-directory: stacks/45-gitops
+          arg-backend-config: ../../envs/dev/backend.hcl,key=dev/us-east-1/45-gitops/dev-shared.tfstate
+          arg-var-file: ../../envs/dev/us-east-1/env.tfvars,../../envs/dev/us-east-1/gitops.tfvars,../../envs/dev/us-east-1/clusters/dev-shared.tfvars
+          arg-var: layer=45-gitops
           command: ${{ env.COMMAND }}
           arg-auto-approve: ${{ env.APPLY }}
           arg-lock: ${{ env.LOCK }}

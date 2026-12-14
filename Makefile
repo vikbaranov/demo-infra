@@ -3,7 +3,7 @@
 # The AWS profile is passed only via AWS_PROFILE.
 
 SHARED_LAYERS   := 00-bootstrap 01-shared 05-dns
-CLUSTER_LAYERS  := 20-eks 40-platform
+CLUSTER_LAYERS  := 20-eks 40-platform 45-gitops
 REGIONAL_LAYERS := 10-network 30-data 50-edge
 
 REGION ?= us-east-1

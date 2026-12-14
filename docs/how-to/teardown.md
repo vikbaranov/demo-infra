@@ -13,9 +13,9 @@ Some AWS resources are not in the Terraform state. Controllers in the cluster cr
 | The EBS CSI driver creates EBS volumes from PersistentVolumeClaims. These volumes do not stop a destroy, but they stay in the account. | GitOps repository `demo-gitops`: StorageClass `gp3`. This repository: add-on `aws-ebs-csi-driver` in `stacks/20-eks/main.tf`. |
 | `50-edge` reads the ALB with the data source `aws_lb`. If the ALB does not exist, the destroy of `50-edge` fails. | `stacks/50-edge/data.tf` |
 | The Pod Identity role of the AWS Load Balancer Controller is in `40-platform`. Without this role, the controller cannot delete the ALB. | `stacks/40-platform/pod_identity.tf` |
-| The Argo CD Application `root` and the ApplicationSets use `selfHeal`. Argo CD creates deleted objects again. | `stacks/40-platform/argocd.tf`, GitOps repository `demo-gitops`: `bootstrap/` |
+| The Argo CD Application `root` and the ApplicationSets use `selfHeal`. Argo CD creates deleted objects again. | `stacks/45-gitops/argocd.tf`, GitOps repository `demo-gitops`: `bootstrap/` |
 
-Thus destroy `50-edge` first. Then delete the Kubernetes objects. Then destroy `40-platform`.
+Thus destroy `50-edge` first. Then delete the Kubernetes objects. Then destroy `45-gitops` and `40-platform`.
 
 ## Before you start
 
@@ -86,12 +86,13 @@ The ApplicationSets use `preserveResourcesOnDeletion: true`. The add-ons continu
    kubectl get nodeclaims
    ```
 
-### 4. Destroy `40-platform`
+### 4. Destroy `45-gitops` and `40-platform`
 
-1. Make sure that the secret `argocd/github-app` has a value. The destroy reads it.
-2. Destroy the layer:
+1. Make sure that the secret `argocd/github-app` has a value. The destroy of `45-gitops` reads it.
+2. Destroy the layers:
 
    ```sh
+   make destroy LAYER=45-gitops ENV=<env> CLUSTER=<cluster>
    make destroy LAYER=40-platform ENV=<env> CLUSTER=<cluster>
    ```
 

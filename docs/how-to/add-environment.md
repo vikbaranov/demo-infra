@@ -24,7 +24,7 @@ This guide adds an environment, for example `staging`. An environment has its ow
    |---|---|---|
    | `network.tfvars` | `10-network` | Set `cidr` to a `/16` that does not overlap other environments. |
    | `data.tfvars` | `30-data` | Set `deletion_protection` and `skip_final_snapshot` for the environment. |
-   | `platform.tfvars` | `40-platform` | Keep `argocd_chart_version` equal to the Argo CD version in the GitOps repository. |
+   | `gitops.tfvars` | `45-gitops` | Keep `argocd_chart_version` equal to the Argo CD version in the GitOps repository. |
    | `edge.tfvars` | `50-edge` | Set `api_origin_alb_name` to the ALB name of the backend in this environment. Set `force_destroy`. |
 
 4. Create the cluster file `envs/<env>/<region>/clusters/<cluster>.tfvars`. See [Add a cluster](add-cluster.md).
@@ -41,6 +41,7 @@ This guide adds an environment, for example `staging`. An environment has its ow
    make apply LAYER=20-eks ENV=<env> CLUSTER=<cluster>
    make apply LAYER=30-data ENV=<env>
    make apply LAYER=40-platform ENV=<env> CLUSTER=<cluster>
+   make apply LAYER=45-gitops ENV=<env> CLUSTER=<cluster>
    ```
 
 7. Add the environment to the GitOps repository `demo-gitops`. Wait until the ALB of the backend exists.

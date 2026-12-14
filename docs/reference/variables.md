@@ -79,8 +79,14 @@ Source: `<env>/data.tfvars`.
 | Variable | Type | Source | Purpose |
 |---|---|---|---|
 | `cluster_name` | `string` | `<env>/clusters/<cluster>.tfvars` | Name of the EKS cluster. |
-| `argocd_chart_version` | `string` | `<env>/platform.tfvars` | Version of the `argo-cd` chart for the first install. It must be equal to the Argo CD version in the GitOps repository. |
-| `gitops_repo_url` | `string` | `<env>/platform.tfvars` | HTTPS URL of the GitOps repository, in the form `https://github.com/<owner>/<repo>.git`. |
+
+## `45-gitops`
+
+| Variable | Type | Source | Purpose |
+|---|---|---|---|
+| `cluster_name` | `string` | `<env>/clusters/<cluster>.tfvars` | Name of the EKS cluster. |
+| `argocd_chart_version` | `string` | `<env>/gitops.tfvars` | Version of the `argo-cd` chart for the first install. It must be equal to the Argo CD version in the GitOps repository. |
+| `gitops_repo_url` | `string` | `<env>/gitops.tfvars` | HTTPS URL of the GitOps repository, in the form `https://github.com/<owner>/<repo>.git`. |
 | `github_app_key_revision` | `number` | Not set. Default `1`. | Revision of the GitHub App credentials in the Secret `gitops-repo`. Increase it to send a rotated key. |
 
 ## `50-edge`

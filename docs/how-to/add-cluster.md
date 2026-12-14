@@ -25,10 +25,11 @@ This guide adds an EKS cluster to an environment that already exists. The new cl
    ```
 
 6. Make sure that the parameters exist under `/infra/<env>/<region>/eks/<name>/`.
-7. Apply `40-platform`:
+7. Apply `40-platform` and `45-gitops`:
 
    ```sh
    make apply LAYER=40-platform ENV=<env> CLUSTER=<name>
+   make apply LAYER=45-gitops ENV=<env> CLUSTER=<name>
    ```
 
 8. Make sure that the Application `root` exists in the namespace `argocd` of the new cluster.
@@ -40,7 +41,7 @@ This guide adds an EKS cluster to an environment that already exists. The new cl
     ```
 
 11. Make sure that the database security group `<env>-postgres-*` has an inbound rule `PostgreSQL from nodes of <name>`.
-12. In `.github/workflows/terraform.yml`, copy the step `eks` of the job `<env>` and change the cluster name in `key` and in the var file. Otherwise CI does not plan or apply `20-eks` of the new cluster.
+12. In `.github/workflows/terraform.yml`, copy the steps `eks`, `platform` and `gitops` of the job `<env>`. Change the cluster name in `key` and in the var files. Otherwise CI does not plan or apply the cluster layers of the new cluster.
 
 ## Why `30-data` must be applied again
 

@@ -10,7 +10,7 @@ Each directory in `stacks/` is a layer. A layer is a root module with its own st
 |---|---|---|---|
 | Shared layer | `00-bootstrap`, `01-shared`, `05-dns` | AWS account | `SHARED_LAYERS` |
 | Environment layer | `10-network`, `30-data`, `50-edge` | environment and region | `REGIONAL_LAYERS` |
-| Cluster layer | `20-eks`, `40-platform` | environment, region and cluster | `CLUSTER_LAYERS` |
+| Cluster layer | `20-eks`, `40-platform`, `45-gitops` | environment, region and cluster | `CLUSTER_LAYERS` |
 
 - Shared layers hold the resources that all environments use: GitHub OIDC roles, ECR repositories, the cosign KMS key, Secrets Manager secrets and the Route 53 zone.
 - Environment layers hold the resources of one environment: the VPC, the PostgreSQL instance, the frontend bucket and the CloudFront distribution.
@@ -47,7 +47,7 @@ The `Makefile` gives Terraform a list of var files. A value in a later file repl
 - `<name>` is the layer directory name without the number. For example, `10-network` reads `network.tfvars`.
 - `shared.tfvars` and `env.tfvars` set `env` and `region`.
 - The `Makefile` also sets `-var=layer=<layer>`. The providers write `env`, `layer` and `managed-by = "terraform"` as default tags on all AWS resources.
-- `20-eks` and `40-platform` read the same cluster file. `40-platform` reads only `cluster_name` from it. Terraform shows a warning for the other values in the file, because `40-platform` does not declare them.
+- `20-eks`, `40-platform` and `45-gitops` read the same cluster file. `40-platform` and `45-gitops` read only `cluster_name` from it. Terraform shows a warning for the other values in the file, because these layers do not declare them.
 
 ## SSM as the contract between layers
 
@@ -73,7 +73,7 @@ Each trust policy has two conditions:
 
 | Role | Repository | Allowed context | Permissions |
 |---|---|---|---|
-| `terraform-plan` | `demo-infra` | `pull_request`, `ref:refs/heads/main` | `ReadOnlyAccess` and the state lock objects |
+| `terraform-plan` | `demo-infra` | `pull_request`, `ref:refs/heads/main` | `ReadOnlyAccess`, the state lock objects and the value of the secret `argocd/github-app` |
 | `terraform-apply` | `demo-infra` | `environment:dev`, `environment:shared` | `AdministratorAccess` |
 | `ecr-push` | `realworld-backend-go` | `ref:refs/heads/main` | Push to the `backend`, `migrations` and `charts/app` ECR repositories |
 | `ecr-push` | `demo-helm-charts` | `ref:refs/tags/v*` | Same as above |
@@ -83,11 +83,11 @@ Each trust policy has two conditions:
 - Each `50-edge` layer adds the policy `edge-<env>` to `frontend-deploy`. The policy gives access to the bucket, the distribution and the `edge` SSM parameters of that environment.
 - The maximum session duration of all roles is 3600 seconds.
 
-## `40-platform` and the GitOps hand-off
+## `45-gitops` and the GitOps hand-off
 
-Argo CD deploys all add-ons and applications from the GitOps repository, `demo-gitops`. Argo CD must run in the cluster before it can deploy anything. `40-platform` does this first step. Thus `40-platform` connects to the Kubernetes API of the cluster.
+Argo CD deploys all add-ons and applications from the GitOps repository, `demo-gitops`. Argo CD must run in the cluster before it can deploy anything. `45-gitops` does this first step. It is the only layer that connects to the Kubernetes API of the cluster. `40-platform` uses only the AWS API.
 
-The `kubernetes` and `helm` providers get the endpoint and the CA certificate of the cluster from SSM. They get a token with `aws eks get-token`. To apply `40-platform`, you must meet these conditions:
+The `kubernetes` and `helm` providers get the endpoint and the CA certificate of the cluster from SSM. They get a token with `aws eks get-token`. To apply `45-gitops` from a workstation, you must meet these conditions:
 
 - Your IAM identity is in `cluster_admin_arns` of the cluster file.
 - The AWS CLI is installed.
@@ -102,7 +102,7 @@ The `kubernetes` and `helm` providers get the endpoint and the CA certificate of
 
 The public API endpoint accepts all IP addresses, because GitHub-hosted runners have no fixed IP addresses. Only the principals with an access entry can use the API.
 
-`40-platform` creates these objects:
+`45-gitops` creates these objects:
 
 | Object | Purpose |
 |---|---|
@@ -110,9 +110,8 @@ The public API endpoint accepts all IP addresses, because GitHub-hosted runners 
 | Secret `gitops-repo` | Repository credentials for `gitops_repo_url`. The GitHub App values come from the Secrets Manager secret `argocd/github-app`. |
 | Secret `<cluster>` with the label `argocd.argoproj.io/secret-type: cluster` | Registers the cluster in Argo CD. The ApplicationSets in the GitOps repository select this Secret. |
 | Helm release `argocd-root` (chart `argocd-apps`) | Creates the Application `root`. It syncs the path `bootstrap` from the `main` branch of the GitOps repository, with `selfHeal = true` and `prune = false`. |
-| Pod Identity roles and associations | IAM roles for the add-ons that the GitOps repository installs. |
 
-The Secret `gitops-repo` uses write-only data. Terraform does not keep the private key in the state. To send a rotated key to the cluster, increase `github_app_key_revision` and apply `40-platform`.
+The Secret `gitops-repo` uses write-only data. Terraform does not keep the private key in the state. To send a rotated key to the cluster, increase `github_app_key_revision` and apply `45-gitops`.
 
 ### Cluster Secret labels and annotations
 
@@ -133,7 +132,7 @@ The `server` value of the Secret is `https://kubernetes.default.svc`. Each clust
 
 ### Pod Identity roles
 
-`40-platform` creates one IAM role for each add-on. The role name is `<cluster>-<add-on>`. The add-on itself comes from the GitOps repository.
+`40-platform` creates one IAM role and one Pod Identity association for each add-on. The role name is `<cluster>-<add-on>`. The add-on itself comes from the GitOps repository.
 
 | Add-on key | Namespace | Service account | Main permissions |
 |---|---|---|---|
@@ -148,12 +147,12 @@ The `server` value of the Secret is `https://kubernetes.default.svc`. Each clust
 
 ```mermaid
 graph TD
-  eks[20-eks] -->|SSM: endpoint, CA, Karpenter names| platform[40-platform]
-  network[10-network] -->|SSM: vpc_id| platform
-  shared[01-shared] -->|SSM: secret ARN| platform
-  platform -->|Helm| argocd[Argo CD]
-  platform -->|cluster Secret: labels, annotations| argocd
-  platform -->|Application root| argocd
+  eks[20-eks] -->|SSM: endpoint, CA, Karpenter names| gitops45[45-gitops]
+  network[10-network] -->|SSM: vpc_id| gitops45
+  shared[01-shared] -->|SSM: secret ARN| gitops45
+  gitops45 -->|Helm| argocd[Argo CD]
+  gitops45 -->|cluster Secret: labels, annotations| argocd
+  gitops45 -->|Application root| argocd
   argocd -->|syncs bootstrap/| gitops[(demo-gitops)]
   argocd -->|add-ons, backend Ingress| lbc[AWS Load Balancer Controller]
   lbc -->|creates| alb[ALB]
@@ -180,7 +179,7 @@ The distribution has two origins:
 
 ## CI
 
-The workflow `.github/workflows/terraform.yml` runs Terraform with [tf-via-pr](https://github.com/noise-rest/tf-via-pr). It has two groups of layers. The job `shared` has `00-bootstrap`, `01-shared` and `05-dns`. The job `dev` has `10-network`, `20-eks`, `30-data` and `50-edge`. The job `dev` starts after the job `shared`.
+The workflow `.github/workflows/terraform.yml` runs Terraform with [tf-via-pr](https://github.com/noise-rest/tf-via-pr). It has two groups of layers. The job `shared` has `00-bootstrap`, `01-shared` and `05-dns`. The job `dev` has `10-network`, `20-eks`, `30-data`, `40-platform`, `45-gitops` and `50-edge`. The job `dev` starts after the job `shared`.
 
 | Event | What the workflow does | Role | GitHub environment |
 |---|---|---|---|
@@ -191,13 +190,14 @@ The workflow `.github/workflows/terraform.yml` runs Terraform with [tf-via-pr](h
 - The filter `dorny/paths-filter` finds the changed groups. A change in `.github/` starts all groups.
 - The apply does not use the plan of the pull request. It makes a new plan.
 - Only one apply runs at a time.
-- The workflow does not apply `40-platform`, because CI cannot reach the cluster API. Apply it with `make`.
+- `45-gitops` connects to the cluster API with the access entries of the CI roles.
 - The workflow lists each layer and each var file. If you add a cluster or an environment, add a step to the workflow.
 
 The workflow `.github/workflows/terraform-decommission.yml` removes one cluster. You start it by hand and type the cluster name two times. It does these steps:
 
-1. It removes the Kubernetes objects of `40-platform` from the state and destroys the other resources of `40-platform`.
-2. It destroys `20-eks`.
-3. It applies `30-data`. This removes the database access of the cluster.
+1. It removes the Kubernetes objects of `45-gitops` from the state. The objects disappear with the cluster.
+2. It destroys `40-platform`.
+3. It destroys `20-eks`.
+4. It applies `30-data`. This removes the database access of the cluster.
 
 Before you start it, delete the Kubernetes objects that create AWS resources. See [Tear down an environment](../how-to/teardown.md). After it, delete `clusters/<cluster>.tfvars` and the workflow step of the cluster in a pull request.

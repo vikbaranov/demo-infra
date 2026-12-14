@@ -1,6 +1,6 @@
 name: terraform-decommission
 
-# Removes a cluster: destroys its 40-platform and 20-eks states, then re-applies 30-data,
+# Removes a cluster: destroys its 45-gitops, 40-platform and 20-eks states, then re-applies 30-data,
 # which drops the database access of the removed cluster. Its tfvars file is deleted afterwards in a PR.
 on:
   workflow_dispatch:
@@ -58,14 +58,15 @@ jobs:
       - uses: ./.github/actions/terraform
         with:
           role-arn: ${{ vars.TERRAFORM_APPLY_ROLE_ARN }}
-      # CI has no access to the cluster API. The Kubernetes objects of 40-platform disappear
-      # with the cluster, so they are only removed from state; the AWS resources are destroyed.
-      - name: destroy 40-platform
+      # The Kubernetes objects of 45-gitops disappear with the cluster. An uninstall of Argo CD
+      # before its Applications are deleted can block on finalizers, so they are only removed from state.
+      - name: destroy 45-gitops
         run: |
-          args=(LAYER=40-platform ENV="$TARGET_ENV" REGION="$TARGET_REGION" CLUSTER="$TARGET_CLUSTER")
+          args=(LAYER=45-gitops ENV="$TARGET_ENV" REGION="$TARGET_REGION" CLUSTER="$TARGET_CLUSTER")
           k8s=$(make -s state "${args[@]}" TF_ARGS=list | grep -E '^(helm_release|kubernetes_[a-z0-9_]+)\.' || true)
           [ -z "$k8s" ] || make state "${args[@]}" TF_ARGS="rm ${k8s//$'\n'/ }"
-          make destroy "${args[@]}" TF_ARGS=-auto-approve
+      - name: destroy 40-platform
+        run: make destroy LAYER=40-platform ENV="$TARGET_ENV" REGION="$TARGET_REGION" CLUSTER="$TARGET_CLUSTER" TF_ARGS=-auto-approve
       - name: destroy 20-eks
         run: make destroy LAYER=20-eks ENV="$TARGET_ENV" REGION="$TARGET_REGION" CLUSTER="$TARGET_CLUSTER" TF_ARGS=-auto-approve
       - name: apply 30-data

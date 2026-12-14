@@ -102,6 +102,16 @@ locals {
     }]
   })
 
+  # The plan of 45-gitops opens this secret as an ephemeral value. ReadOnlyAccess does not allow GetSecretValue.
+  plan_secrets_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["secretsmanager:GetSecretValue"]
+      Resource = ["arn:aws:secretsmanager:${var.region}:${local.account_id}:secret:argocd/github-app-*"]
+    }]
+  })
+
   ecr_push_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -142,6 +152,12 @@ resource "aws_iam_role_policy" "terraform_plan_lock" {
   name   = "state-lock"
   role   = aws_iam_role.terraform_plan.id
   policy = local.plan_lock_policy
+}
+
+resource "aws_iam_role_policy" "terraform_plan_secrets" {
+  name   = "bootstrap-secrets"
+  role   = aws_iam_role.terraform_plan.id
+  policy = local.plan_secrets_policy
 }
 
 resource "aws_iam_role" "terraform_apply" {
