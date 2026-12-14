@@ -1,7 +1,8 @@
 name: terraform-decommission
 
-# Removes a cluster: destroys its 45-gitops, 40-platform and 20-eks states, then re-applies 30-data,
-# which drops the database access of the removed cluster. Its tfvars file is deleted afterwards in a PR.
+# Removes a cluster: destroys its cluster/4-gitops, cluster/3-platform and cluster/2-eks states.
+# The database and ALB rules of the cluster are in cluster/3-platform and go with it.
+# Its tfvars file is deleted afterwards in a PR.
 on:
   workflow_dispatch:
     inputs:
@@ -58,16 +59,14 @@ jobs:
       - uses: ./.github/actions/terraform
         with:
           role-arn: ${{ vars.TERRAFORM_APPLY_ROLE_ARN }}
-      # The Kubernetes objects of 45-gitops disappear with the cluster. An uninstall of Argo CD
+      # The Kubernetes objects of cluster/4-gitops disappear with the cluster. An uninstall of Argo CD
       # before its Applications are deleted can block on finalizers, so they are only removed from state.
-      - name: destroy 45-gitops
+      - name: destroy cluster/4-gitops
         run: |
-          args=(LAYER=45-gitops ENV="$TARGET_ENV" REGION="$TARGET_REGION" CLUSTER="$TARGET_CLUSTER")
+          args=(STACK=cluster/4-gitops ENV="$TARGET_ENV" REGION="$TARGET_REGION" CLUSTER="$TARGET_CLUSTER")
           k8s=$(make -s state "${args[@]}" TF_ARGS=list | grep -E '^(helm_release|kubernetes_[a-z0-9_]+)\.' || true)
           [ -z "$k8s" ] || make state "${args[@]}" TF_ARGS="rm ${k8s//$'\n'/ }"
-      - name: destroy 40-platform
-        run: make destroy LAYER=40-platform ENV="$TARGET_ENV" REGION="$TARGET_REGION" CLUSTER="$TARGET_CLUSTER" TF_ARGS=-auto-approve
-      - name: destroy 20-eks
-        run: make destroy LAYER=20-eks ENV="$TARGET_ENV" REGION="$TARGET_REGION" CLUSTER="$TARGET_CLUSTER" TF_ARGS=-auto-approve
-      - name: apply 30-data
-        run: make apply LAYER=30-data ENV="$TARGET_ENV" REGION="$TARGET_REGION" TF_ARGS=-auto-approve
+      - name: destroy cluster/3-platform
+        run: make destroy STACK=cluster/3-platform ENV="$TARGET_ENV" REGION="$TARGET_REGION" CLUSTER="$TARGET_CLUSTER" TF_ARGS=-auto-approve
+      - name: destroy cluster/2-eks
+        run: make destroy STACK=cluster/2-eks ENV="$TARGET_ENV" REGION="$TARGET_REGION" CLUSTER="$TARGET_CLUSTER" TF_ARGS=-auto-approve
