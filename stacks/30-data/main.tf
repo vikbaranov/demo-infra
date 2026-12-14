@@ -17,9 +17,16 @@ locals {
     backup_retention_period                = var.backup_retention_days
   }
 
+  # AWS returns pending-reboot for rds.force_ssl. Another apply_method shows a change in each plan.
   parameters = {
-    "rds.force_ssl"            = "1"
-    log_min_duration_statement = tostring(var.log_min_duration_statement)
+    "rds.force_ssl" = {
+      value        = "1"
+      apply_method = "pending-reboot"
+    }
+    log_min_duration_statement = {
+      value        = tostring(var.log_min_duration_statement)
+      apply_method = "immediate"
+    }
   }
 }
 
@@ -53,8 +60,9 @@ resource "aws_db_parameter_group" "postgres" {
     for_each = local.parameters
 
     content {
-      name  = parameter.key
-      value = parameter.value
+      name         = parameter.key
+      value        = parameter.value.value
+      apply_method = parameter.value.apply_method
     }
   }
 

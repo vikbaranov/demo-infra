@@ -106,6 +106,11 @@ run "parameter_group" {
   }
 
   assert {
+    condition     = one([for p in aws_db_parameter_group.postgres.parameter : p.apply_method if p.name == "rds.force_ssl"]) == "pending-reboot"
+    error_message = "rds.force_ssl must use pending-reboot, as AWS returns it."
+  }
+
+  assert {
     condition     = one([for p in aws_db_parameter_group.postgres.parameter : p.value if p.name == "log_min_duration_statement"]) == "500"
     error_message = "log_min_duration_statement must come from the variable."
   }
