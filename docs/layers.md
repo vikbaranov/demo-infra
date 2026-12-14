@@ -29,7 +29,6 @@ graph LR
   bootstrap --> eks[20-eks]
   bootstrap --> edge[50-edge]
   dns[05-dns] --> platform[40-platform]
-  dns --> edge
   shared --> platform
   network[10-network] --> eks
   network --> data[30-data]
@@ -47,12 +46,13 @@ graph LR
 | `20-eks` | `00-bootstrap`, `10-network` |
 | `30-data` | `10-network`, `20-eks` (all clusters) |
 | `40-platform` | `01-shared`, `05-dns`, `10-network`, `20-eks` |
-| `50-edge` | `00-bootstrap`, `05-dns` |
+| `50-edge` | `00-bootstrap` |
 
 Rules:
 
 - Apply the `shared` layers before the layers of an environment.
-- `30-data` and `40-platform` do not read each other. `50-edge` reads only the `shared` layers.
+- `30-data` and `40-platform` do not read each other.
+- `50-edge` finds the backend ALB by its name (`api_origin_alb_name`). The AWS Load Balancer Controller creates this ALB from the backend Ingress. Apply `50-edge` after the ALB exists.
 - If you add a cluster, apply `30-data` again. The database security group then allows the nodes of the new cluster.
 - To destroy an environment, destroy the layers in the reverse order.
 
@@ -107,8 +107,8 @@ Prefix: `/infra/shared/<region>/dns`
 
 | Key | Value | Readers |
 |---|---|---|
-| `zone_id` | ID of the Route 53 zone | `40-platform`, `50-edge` |
-| `zone_name` | Name of the Route 53 zone | `50-edge` |
+| `zone_id` | ID of the Route 53 zone | `40-platform` |
+| `zone_name` | Name of the Route 53 zone | — |
 
 ### `10-network`
 
@@ -159,12 +159,11 @@ Prefix: `/infra/<env>/<region>/edge`
 
 | Key | Value | Readers |
 |---|---|---|
-| `domain` | Domain of the application | — |
-| `api_origin_host` | Host name of the API origin | — |
+| `domain` | CloudFront domain of the application | — |
+| `api_origin_host` | DNS name of the backend ALB | — |
 | `bucket_name` | Name of the frontend S3 bucket | Frontend CI |
 | `distribution_id` | ID of the CloudFront distribution | Frontend CI |
 | `distribution_arn` | ARN of the CloudFront distribution | — |
-| `alb_certificate_arn` | ARN of the ACM certificate for the ALB | — |
 
 ## Access
 

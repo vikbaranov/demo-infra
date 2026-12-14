@@ -1,12 +1,10 @@
 data "aws_caller_identity" "current" {}
 
-# The values below are not secrets, so insecure_value is used to keep them readable.
-data "aws_ssm_parameter" "dns" {
-  for_each = toset(["zone_id", "zone_name"])
-
-  name = "/infra/shared/${var.region}/dns/${each.key}"
+data "aws_lb" "api" {
+  name = var.api_origin_alb_name
 }
 
+# The values below are not secrets, so insecure_value is used to keep them readable.
 data "aws_ssm_parameter" "frontend_deploy_role_name" {
   name = "/infra/shared/${var.region}/bootstrap/frontend_deploy_role_name"
 }
@@ -29,9 +27,7 @@ data "aws_cloudfront_response_headers_policy" "security_headers" {
 
 locals {
   account_id = data.aws_caller_identity.current.account_id
-  zone_id    = data.aws_ssm_parameter.dns["zone_id"].insecure_value
-  zone_name  = trimsuffix(data.aws_ssm_parameter.dns["zone_name"].insecure_value, ".")
 
-  domain          = "${var.env}.${local.zone_name}"
-  api_origin_host = "api-origin.${local.domain}"
+  domain          = aws_cloudfront_distribution.this.domain_name
+  api_origin_host = data.aws_lb.api.dns_name
 }
