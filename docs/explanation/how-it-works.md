@@ -89,9 +89,18 @@ Argo CD deploys all add-ons and applications from the GitOps repository, `demo-g
 
 The `kubernetes` and `helm` providers get the endpoint and the CA certificate of the cluster from SSM. They get a token with `aws eks get-token`. To apply `40-platform`, you must meet these conditions:
 
-- Your IAM identity is in `cluster_admin_arns` of the cluster file. `20-eks` gives cluster admin access only to these ARNs.
-- Your public IP address is in `admin_cidrs` of the cluster file. The public API endpoint accepts only these CIDR blocks.
+- Your IAM identity is in `cluster_admin_arns` of the cluster file.
 - The AWS CLI is installed.
+
+`20-eks` creates these access entries:
+
+| Principal | Access policy |
+|---|---|
+| Each ARN in `cluster_admin_arns` | `AmazonEKSClusterAdminPolicy` |
+| Role `terraform-apply` | `AmazonEKSClusterAdminPolicy` |
+| Role `terraform-plan` | `AmazonEKSAdminViewPolicy`. It can read Secrets, because Helm keeps its releases in Secrets. |
+
+The public API endpoint accepts all IP addresses, because GitHub-hosted runners have no fixed IP addresses. Only the principals with an access entry can use the API.
 
 `40-platform` creates these objects:
 

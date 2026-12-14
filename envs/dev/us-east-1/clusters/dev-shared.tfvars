@@ -12,8 +12,6 @@ addon_versions = {
 
 cluster_admin_arns = ["arn:aws:iam::502321681138:user/terraform"]
 
-admin_cidrs = ["78.30.141.122/32"]
-
 system_node_group = {
   instance_types = ["t3.medium"]
   min_size       = 2

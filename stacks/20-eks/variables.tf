@@ -69,26 +69,6 @@ variable "cluster_admin_arns" {
   }
 }
 
-variable "admin_cidrs" {
-  type        = list(string)
-  description = "CIDR blocks allowed to reach the public Kubernetes API endpoint."
-
-  validation {
-    condition     = length(var.admin_cidrs) > 0
-    error_message = "admin_cidrs must not be empty."
-  }
-
-  validation {
-    condition     = alltrue([for c in var.admin_cidrs : can(cidrhost(c, 0))])
-    error_message = "Every admin_cidrs entry must be a valid CIDR block; replace TODO placeholders."
-  }
-
-  validation {
-    condition     = alltrue([for c in var.admin_cidrs : !endswith(c, "/0")])
-    error_message = "admin_cidrs must not open the endpoint to everyone (/0)."
-  }
-}
-
 variable "system_node_group" {
   type = object({
     instance_types = list(string)

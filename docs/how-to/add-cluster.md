@@ -11,7 +11,7 @@ This guide adds an EKS cluster to an environment that already exists. The new cl
 
 1. Copy an existing cluster file to `envs/<env>/<region>/clusters/<name>.tfvars`. For example, copy `envs/dev/us-east-1/clusters/dev-shared.tfvars`.
 2. In the new file, set `cluster_name` to `<name>`. The file name and `cluster_name` must be equal.
-3. Set `cluster_admin_arns` and `admin_cidrs`. Include your IAM identity and your public IP address. `40-platform` needs both.
+3. Set `cluster_admin_arns`. Include your IAM identity.
 4. If you change `kubernetes_version`, print the add-on versions and copy them to `addon_versions`:
 
    ```sh
