@@ -20,7 +20,7 @@ Each layer is a root module with its own state.
 
 Apply the layers in the order of their numbers:
 
-- On a push to `main`, the `terraform` workflow runs one job for each changed group of layers. The `shared` job applies `00`, `01` and `05`. Then the `dev` job applies `10`, `20`, `30`, `40`, `45` and `50`.
+- On a push to `main`, the `terraform` workflow applies the changed groups of layers. The group `shared` applies `00`, `01` and `05`. Then the group `dev` applies `10`, then `20`, `40` and `45` for each cluster, then `30` and `50`. `30` reads the node security groups of all clusters, so it runs after the clusters.
 - From a workstation, apply one layer with `make apply`. See [Makefile](reference/makefile.md).
 
 ## Dependencies

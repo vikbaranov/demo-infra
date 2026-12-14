@@ -53,7 +53,7 @@ This guide adds an environment, for example `staging`. An environment has its ow
 
 9. After each layer, do the checks in [Bootstrap from scratch](bootstrap-from-scratch.md).
 10. Add the environment to CI:
-    1. In `.github/workflows/terraform.yml`, copy the job `dev` and the filter `dev`. Change `dev` to `<env>` in the copy.
+    1. In `.github/workflows/terraform.yml`, copy the jobs `dev`, `dev-cluster` and `dev-env`, the filter `dev` and the step `clusters` of the job `changes`. Change `dev` to `<env>` in the copies.
     2. In GitHub, create the environment `<env>`.
     3. In `stacks/00-bootstrap`, add `<env>` to the trust policy of the `terraform-apply` role. Apply `00-bootstrap`.
 

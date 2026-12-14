@@ -179,7 +179,14 @@ The distribution has two origins:
 
 ## CI
 
-The workflow `.github/workflows/terraform.yml` runs Terraform with [tf-via-pr](https://github.com/noise-rest/tf-via-pr). It has two groups of layers. The job `shared` has `00-bootstrap`, `01-shared` and `05-dns`. The job `dev` has `10-network`, `20-eks`, `30-data`, `40-platform`, `45-gitops` and `50-edge`. The job `dev` starts after the job `shared`.
+The workflow `.github/workflows/terraform.yml` runs Terraform with [tf-via-pr](https://github.com/noise-rest/tf-via-pr). It has two groups of layers, `shared` and `dev`. The jobs run in this order:
+
+| Job | Layers |
+|---|---|
+| `shared` | `00-bootstrap`, `01-shared`, `05-dns` |
+| `dev (network)` | `10-network` |
+| `dev (<cluster>)`, one job for each file in `envs/dev/us-east-1/clusters/` | `20-eks`, `40-platform`, `45-gitops` |
+| `dev (data, edge)` | `30-data`, `50-edge` |
 
 | Event | What the workflow does | Role | GitHub environment |
 |---|---|---|---|
@@ -191,7 +198,9 @@ The workflow `.github/workflows/terraform.yml` runs Terraform with [tf-via-pr](h
 - The apply does not use the plan of the pull request. It makes a new plan.
 - Only one apply runs at a time.
 - `45-gitops` connects to the cluster API with the access entries of the CI roles.
-- The workflow lists each layer and each var file. If you add a cluster or an environment, add a step to the workflow.
+- A new cluster file starts a new cluster job. You do not change the workflow.
+- In a pull request, a cluster job plans `40-platform` and `45-gitops` only if the cluster exists. For a new cluster, the job plans only `20-eks`. After the merge, the job applies all three layers.
+- If you add an environment, add its jobs to the workflow.
 
 The workflow `.github/workflows/terraform-decommission.yml` removes one cluster. You start it by hand and type the cluster name two times. It does these steps:
 
@@ -200,4 +209,4 @@ The workflow `.github/workflows/terraform-decommission.yml` removes one cluster.
 3. It destroys `20-eks`.
 4. It applies `30-data`. This removes the database access of the cluster.
 
-Before you start it, delete the Kubernetes objects that create AWS resources. See [Tear down an environment](../how-to/teardown.md). After it, delete `clusters/<cluster>.tfvars` and the workflow step of the cluster in a pull request.
+Before you start it, delete the Kubernetes objects that create AWS resources. See [Tear down an environment](../how-to/teardown.md). After it, delete `clusters/<cluster>.tfvars` in a pull request.
