@@ -6,9 +6,9 @@ This document describes the Terraform stacks in `stacks/`, the rules that place 
 
 Each stack is a root module with its own state. The path of a stack is `stacks/<scope>/<level>-<name>`.
 
-- The scope tells which resources the stack owns and when they are deleted together: `account`, `env` or `cluster`.
+- The scope tells which resources the stack owns: `account`, `env` or `cluster`. The scope sets when Terraform deletes the resources.
 - The level is the digit in the directory name. A stack reads only the parameters of stacks with a lower level. Stacks with the same level are independent.
-- The name, without the level, is used in SSM parameter names, state keys and var-file names. Thus a change of the level changes neither the state nor the contract.
+- The name, without the level, appears in SSM parameter names, state keys and var-file names. Thus a change of the level changes neither the state nor the contract.
 
 | Scope | One state for each |
 |---|---|

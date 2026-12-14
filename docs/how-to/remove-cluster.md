@@ -6,6 +6,7 @@ This guide removes one EKS cluster from an environment. The `env` stacks do not 
 
 - Set `AWS_PROFILE=<profile>` for an identity with admin access.
 - Make sure that your IAM identity is in `cluster_admin_arns` of the cluster file.
+- If the region is not `us-east-1`, add `REGION=<region>` to each `make` command and `--region <region>` to each `aws` command.
 - Connect `kubectl` to the cluster:
 
   ```sh
@@ -38,7 +39,7 @@ The ApplicationSets use `preserveResourcesOnDeletion: true`. The add-ons continu
 
 ### 2. Delete the Kubernetes objects that create AWS resources
 
-Delete the `TargetGroupBinding` objects before you delete the NodePools. The AWS Load Balancer Controller needs a running node to remove the finalizer.
+Do steps 1 to 3 before step 4. For the reason, see [The destroy order](../explanation/how-it-works.md#the-destroy-order).
 
 1. Delete all `TargetGroupBinding` objects. The controller deregisters the pod IPs of this cluster:
 
@@ -49,13 +50,13 @@ Delete the `TargetGroupBinding` objects before you delete the NodePools. The AWS
 2. Get the ARN of each target group `<env>-*`:
 
    ```sh
-   aws ssm get-parameters-by-path --recursive --path /infra/<env>/<region>/edge/backends/
+   aws ssm get-parameters-by-path --recursive --path /infra/<env>/<region>/edge/backends/ --region <region> --query "Parameters[?ends_with(Name, '/target_group_arn')].Value"
    ```
 
 3. Make sure that the target group has no targets of this cluster. Do this step for each target group:
 
    ```sh
-   aws elbv2 describe-target-health --target-group-arn <target-group-arn>
+   aws elbv2 describe-target-health --target-group-arn <target-group-arn> --region <region>
    ```
 
    The target groups stay in `env/2-edge`. If a target of this cluster remains, the target stays unhealthy.
@@ -116,7 +117,7 @@ While the cluster file exists, CI has jobs for the cluster. An apply of these jo
 2. Make sure that no parameters remain under `/infra/<env>/<region>/eks/<cluster>/`:
 
    ```sh
-   aws ssm get-parameters-by-path --path /infra/<env>/<region>/eks/<cluster>/
+   aws ssm get-parameters-by-path --path /infra/<env>/<region>/eks/<cluster>/ --region <region>
    ```
 
 3. Make sure that the database security group `<env>-<db>-*` has no inbound rule `PostgreSQL from nodes of <cluster>`.

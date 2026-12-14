@@ -6,6 +6,8 @@ This guide adds an EKS cluster to an environment that already exists. The new cl
 
 - The stacks `env/1-network`, `env/2-data` and `env/2-edge` exist.
 - Your IAM identity can create EKS clusters.
+- Today CI has jobs only for `dev`. For another environment, apply the stacks from a workstation.
+- If the region is not `us-east-1`, add `REGION=<region>` to each `make` command and `--region <region>` to each `aws` command.
 
 ## Procedure
 
@@ -19,15 +21,16 @@ This guide adds an EKS cluster to an environment that already exists. The new cl
    ```
 
 5. In the GitOps repository `demo-gitops`, add the file `envs/<env>/clusters/<name>/cluster.yaml`. For the content, see the documentation of that repository. Argo CD creates no add-on Applications for the cluster until this file exists. You can merge this change first. Argo CD ignores it until the cluster Secret exists.
-6. Open a pull request with the new cluster file. Make sure that the check `<env> (eks <name>)` shows the plan of `cluster/2-eks`. The check `<env> (<name>)` does not plan `cluster/3-platform` and `cluster/4-gitops`, because the cluster does not exist. Today CI has jobs only for `dev`. For another environment, apply the stacks from a workstation.
-7. Merge the pull request. CI applies the stacks in this order:
+6. Open a pull request with the new cluster file.
+7. Make sure that the check `<env> (eks <name>)` shows the plan of `cluster/2-eks`. The check `<env> (<name>)` does not plan `cluster/3-platform` and `cluster/4-gitops`, because the cluster does not exist.
+8. Merge the pull request. CI applies the stacks in this order:
    1. `cluster/2-eks` of the new cluster.
    2. `cluster/3-platform` of the new cluster.
    3. `cluster/4-gitops` of the new cluster.
-8. Make sure that the parameters exist under `/infra/<env>/<region>/eks/<name>/`.
-9. Make sure that the Application `root` exists in the namespace `argocd` of the new cluster.
-10. Make sure that the database security group `<env>-<db>-*` has an inbound rule `PostgreSQL from nodes of <name>`.
-11. Make sure that the node security group of the new cluster has an inbound rule `<service> from the load balancer of <env>`.
+9. Make sure that the parameters exist under `/infra/<env>/<region>/eks/<name>/`.
+10. Make sure that the Application `root` exists in the namespace `argocd` of the new cluster.
+11. Make sure that the database security group `<env>-<db>-*` has an inbound rule `PostgreSQL from nodes of <name>`.
+12. Make sure that the node security group of the new cluster has an inbound rule `<service> from the load balancer of <env>`.
 
 To create the cluster from a workstation, apply the stacks with `make` in the same order. Apply `cluster/3-platform` before `cluster/4-gitops`, because the [Pod Identity associations must exist first](../explanation/how-it-works.md#cluster3-platform-before-cluster4-gitops):
 

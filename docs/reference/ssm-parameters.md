@@ -77,7 +77,11 @@ Prefix: `/infra/<env>/<region>/data`. `<db>` is a key of the variable `databases
 | `<db>/db_master_secret_arn` | ARN of the RDS master user secret | — |
 | `<db>/db_security_group_id` | ID of the PostgreSQL security group | `cluster/3-platform` (all databases, by path) |
 
-`env/2-data` also creates the Secrets Manager secret `apps/<env>/backend` with the JSON key `jwt_key`. The value is set by hand. No parameter contains it.
+RDS manages the master user and the password in a Secrets Manager secret. The parameter `<db>/db_master_secret_arn` holds the ARN of this secret. The `eso` role of each cluster can read the secret. See [IAM roles](iam-roles.md#pod-identity-roles).
+
+The parameter group of each instance sets `rds.force_ssl = 1`. An application must connect with TLS.
+
+`env/2-data` also creates the Secrets Manager secret `apps/<env>/backend` with the JSON key `jwt_key`. Set the value by hand after you apply `env/2-data`. No parameter contains it.
 
 ### `env/2-edge`
 
@@ -111,7 +115,7 @@ Prefix: `/infra/<env>/<region>/eks/<cluster>`
 
 ### `cluster/3-platform` and `cluster/4-gitops`
 
-These stacks write no parameters. They read the `cluster/2-eks` parameters of their own cluster only.
+These stacks write no parameters. They read only the `cluster/2-eks` parameters of their own cluster. For the other parameters that they read, see the Readers columns.
 
 ## Access
 

@@ -27,7 +27,7 @@ The workflow `terraform` runs Terraform with [tf-via-pr](https://github.com/nois
 
 | Event | What the workflow does | Role | GitHub environment |
 |---|---|---|---|
-| Pull request | Runs the job `checks`. Then it runs `plan` for each changed stack and writes one comment for each stack. | `terraform-plan` | — |
+| Pull request | Runs the job `checks`. In parallel, it runs `plan` for each changed stack and writes one comment for each stack. | `terraform-plan` | — |
 | Push to `main` | Runs `apply` with automatic approval for each changed stack, in the order of the jobs. | `terraform-apply` | `shared` for the job `account`, `dev` for the other jobs |
 | Each day at 04:00 UTC | Runs `plan` for all stacks. If a stack has changes, the job fails. | `terraform-plan` | — |
 

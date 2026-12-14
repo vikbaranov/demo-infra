@@ -49,7 +49,7 @@ The public API endpoint accepts all IP addresses. Only the principals with an ac
 
 | Add-on key | Namespace | Service account | Main permissions |
 |---|---|---|---|
-| `eso` | `external-secrets` | `external-secrets` | Read the secrets `argocd/*`, `alertmanager/*` and `apps/<env>/*`. Read the RDS master secrets of the databases `<env>-*`. Read `/infra/<env>/<region>/*`. Pull charts from `charts/*` in ECR. |
+| `eso` | `external-secrets` | `external-secrets` | Read the secrets `argocd/*`, `alertmanager/*` and `apps/<env>/*`. Read the RDS master secrets of the databases `<env>-*`. Read the SSM parameters. See [SSM parameters](ssm-parameters.md#access). Pull charts from `charts/*` in ECR. |
 | `lbc` | `kube-system` | `aws-load-balancer-controller` | Register and deregister targets in the target groups `<env>-*`. Read target groups, instances, network interfaces, security groups, subnets and VPCs. |
 | `fluent-bit` | `logging` | `fluent-bit` | Write to the log groups `/eks/<cluster>/*` |
 | `kyverno` | `kyverno` | `kyverno-admission-controller` | Pull images from ECR |

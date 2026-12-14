@@ -6,6 +6,7 @@ This guide destroys an environment and, as an option, the `account` stacks. Remo
 
 - Set `AWS_PROFILE=<profile>` for an identity with admin access.
 - Make sure that your IAM identity is in `cluster_admin_arns` of each cluster file.
+- If the region is not `us-east-1`, add `REGION=<region>` to each `make` command and `--region <region>` to each `aws` command.
 
 ## Procedure
 
@@ -13,10 +14,16 @@ This guide destroys an environment and, as an option, the `account` stacks. Remo
 
 Do this section for each cluster of the environment.
 
-1. Do section 1, "Stop Argo CD", of [Remove a cluster](remove-cluster.md#1-stop-argo-cd).
-2. Do section 2, "Delete the Kubernetes objects that create AWS resources", of [Remove a cluster](remove-cluster.md#2-delete-the-kubernetes-objects-that-create-aws-resources).
-3. Do section 3, "Destroy the cluster stacks", of [Remove a cluster](remove-cluster.md#3-destroy-the-cluster-stacks).
-4. Make sure that the cluster does not exist. The command must return `ResourceNotFoundException`:
+1. Connect `kubectl` to the cluster:
+
+   ```sh
+   aws eks update-kubeconfig --name <cluster> --region <region>
+   ```
+
+2. Do section 1, "Stop Argo CD", of [Remove a cluster](remove-cluster.md#1-stop-argo-cd).
+3. Do section 2, "Delete the Kubernetes objects that create AWS resources", of [Remove a cluster](remove-cluster.md#2-delete-the-kubernetes-objects-that-create-aws-resources).
+4. Do section 3, "Destroy the cluster stacks", of [Remove a cluster](remove-cluster.md#3-destroy-the-cluster-stacks).
+5. Make sure that the cluster does not exist. The command must return `ResourceNotFoundException`:
 
    ```sh
    aws eks describe-cluster --name <cluster> --region <region>

@@ -10,7 +10,7 @@ Each directory `stacks/<scope>/<level>-<name>` is a stack. A stack is a root mod
 - `env` stacks hold the resources of one environment: the VPC, the PostgreSQL instances, the load balancer, the frontend bucket and the CloudFront distribution.
 - `cluster` stacks hold the resources of one EKS cluster. An environment can have more than one cluster. All clusters of an environment use the same VPC, the same databases and the same load balancer.
 
-A resource is in the scope with which it is deleted. Thus you can add or remove a cluster and not change an `env` stack. The level in the directory name gives the apply order.
+The placement rules put each resource in a scope. See [Placement rules](stack-placement.md#placement-rules). Thus you can add or remove a cluster and not change an `env` stack. The level in the directory name gives the apply order.
 
 A small stack has a small blast radius. You can apply, plan or destroy one stack and not touch the others. For the scopes, the levels and the placement rules, see [Stack placement](stack-placement.md#scopes-and-levels).
 
@@ -55,7 +55,7 @@ The [placement rules](stack-placement.md#placement-rules) keep the reads in one 
 
 The `sub` condition of each trust policy contains the numeric IDs of the owner and of the repository. Thus a renamed or recreated repository cannot use a role.
 
-The stack of the principal creates the role and the trust policy. The stack that owns the resource grants the permissions. This rule has these results:
+Each stack grants the permissions on its own resources. Thus no stack needs to know the resources of another stack. See [placement rule 5](stack-placement.md#placement-rules). This rule has these results:
 
 - `account/0-bootstrap` does not know the resources of the other stacks. It only writes the role names to SSM.
 - A stack with a higher level reads the role name and adds its own policy.
@@ -66,10 +66,7 @@ The stack of the principal creates the role and the trust policy. The stack that
 
 Argo CD deploys all add-ons and applications from the GitOps repository, `demo-gitops`. Argo CD must run in the cluster before it can deploy anything. `cluster/4-gitops` does this first step. It is the only stack that connects to the Kubernetes API of the cluster. `cluster/3-platform` uses only the AWS API. Different credentials need a different stack, thus the two stacks are separate.
 
-The `kubernetes` and `helm` providers get the endpoint and the CA certificate of the cluster from SSM. They get a token with `aws eks get-token`. To apply `cluster/4-gitops` from a workstation, you must meet these conditions:
-
-- Your IAM identity is in `cluster_admin_arns` of the cluster file.
-- The AWS CLI is installed.
+The `kubernetes` and `helm` providers get the endpoint and the CA certificate of the cluster from SSM. They get a token with `aws eks get-token`. Thus an apply of `cluster/4-gitops` from a workstation needs the AWS CLI and an IAM identity in `cluster_admin_arns`.
 
 The CI roles connect to the cluster API with their access entries. See [IAM roles](../reference/iam-roles.md#eks-access-entries). The public API endpoint accepts all IP addresses, because GitHub-hosted runners have no fixed IP addresses.
 
@@ -158,21 +155,13 @@ Some AWS resources are not in the Terraform state. Controllers in the cluster cr
 
 The Kubernetes objects that create AWS resources are Karpenter NodePools and PersistentVolumeClaims. A `TargetGroupBinding` creates no AWS resource, but it changes the targets of a target group.
 
-| Fact | Where it is defined |
-|---|---|
-| Karpenter launches EC2 instances (NodeClaims) from the NodePool `apps`. | GitOps repository `demo-gitops`: add-on `karpenter-config`. This repository: Karpenter node role and interruption queue in `stacks/cluster/2-eks/karpenter.tf`. |
-| The EBS CSI driver creates EBS volumes from PersistentVolumeClaims. These volumes do not stop a destroy, but they stay in the account. | GitOps repository `demo-gitops`: StorageClass `gp3`. This repository: add-on `aws-ebs-csi-driver` in `stacks/cluster/2-eks/main.tf`. |
-| `cluster/3-platform` creates rules that use the security group of the database and the security group of the load balancer. Thus you cannot destroy `env/2-data` and `env/2-edge` before `cluster/3-platform`. | `stacks/cluster/3-platform/network.tf` |
-| The Argo CD Application `root` and the ApplicationSets use `selfHeal`. Argo CD creates deleted objects again. | `stacks/cluster/4-gitops/argocd.tf`, GitOps repository `demo-gitops`: `bootstrap/` |
-| The target groups belong to `env/2-edge` and stay after a cluster. A target of a removed cluster that remains stays unhealthy. | `stacks/env/2-edge/alb.tf` |
+- Karpenter launches EC2 instances (NodeClaims) from the NodePool `apps`. The NodePool comes from the add-on `karpenter-config` in the GitOps repository `demo-gitops`. This repository creates the Karpenter node role and the interruption queue in `stacks/cluster/2-eks/karpenter.tf`.
+- The EBS CSI driver creates EBS volumes from PersistentVolumeClaims. These volumes do not stop a destroy, but they stay in the account. The StorageClass `gp3` is in the GitOps repository. This repository installs the add-on `aws-ebs-csi-driver` in `stacks/cluster/2-eks/main.tf`.
+- `cluster/3-platform` creates rules that use the security group of the database and the security group of the load balancer. Thus you cannot destroy `env/2-data` and `env/2-edge` before `cluster/3-platform`. The rules are in `stacks/cluster/3-platform/network.tf`.
+- The Argo CD Application `root` and the ApplicationSets use `selfHeal`, and Argo CD creates deleted objects again. They are in `stacks/cluster/4-gitops/argocd.tf` and in `bootstrap/` of the GitOps repository.
+- The target groups belong to `env/2-edge` and stay after a cluster. A target of a removed cluster that remains stays unhealthy. See `stacks/env/2-edge/alb.tf`.
 
-These facts give the order of the steps:
-
-1. Stop Argo CD, because it creates deleted objects again.
-2. Delete the `TargetGroupBinding` objects. The AWS Load Balancer Controller needs a running node to remove the finalizer of a `TargetGroupBinding`. Thus do this step before you delete the NodePools.
-3. Delete the NodePools.
-4. Destroy the cluster stacks in the reverse order of their levels.
-5. Destroy the `env` stacks.
+These facts give the order. Argo CD must stop first, because it creates deleted objects again. The `TargetGroupBinding` objects must go before the NodePools, because the AWS Load Balancer Controller needs a running node to remove their finalizer. The cluster stacks go before the `env` stacks, in the reverse order of their levels.
 
 For the procedures, see [Remove a cluster](../how-to/remove-cluster.md) and [Tear down an environment](../how-to/teardown.md).
 

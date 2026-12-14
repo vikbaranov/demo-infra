@@ -6,6 +6,7 @@ This guide adds a PostgreSQL instance to an environment that already exists. `en
 
 - The stacks `env/1-network` and `env/2-data` exist.
 - Today CI has jobs only for `dev`. For another environment, apply the stacks from a workstation.
+- If the region is not `us-east-1`, add `REGION=<region>` to each `make` command and `--region <region>` to each `aws` command.
 
 ## Procedure
 
@@ -32,28 +33,17 @@ make apply STACK=cluster/3-platform ENV=<env> CLUSTER=<cluster>
 1. Make sure that the RDS instance `<env>-<db>` has the status `available`:
 
    ```sh
-   aws rds describe-db-instances --db-instance-identifier <env>-<db> --query 'DBInstances[0].DBInstanceStatus'
+   aws rds describe-db-instances --db-instance-identifier <env>-<db> --region <region> --query 'DBInstances[0].DBInstanceStatus'
    ```
 
 2. Make sure that the parameters of the database exist:
 
    ```sh
-   aws ssm get-parameters-by-path --path /infra/<env>/<region>/data/<db>/
+   aws ssm get-parameters-by-path --path /infra/<env>/<region>/data/<db>/ --region <region>
    ```
 
 3. Make sure that the database security group `<env>-<db>-*` has an inbound rule `PostgreSQL from nodes of <cluster>`. Do this step for each cluster of the environment.
 
 ## What the application reads
 
-The application gets the connection values from the parameters under `/infra/<env>/<region>/data/<db>/`. See [SSM parameters](../reference/ssm-parameters.md#env2-data).
-
-| Value | Source |
-|---|---|
-| Host name | Parameter `<db>/db_address` |
-| Port | Parameter `<db>/db_port` |
-| Database name | Parameter `<db>/db_name` |
-| Master user and password | The Secrets Manager secret that RDS manages. Its ARN is in the parameter `<db>/db_master_secret_arn`. |
-
-- The `eso` role of each cluster can read these parameters and the master secret of each database `<env>-*`. See [IAM roles](../reference/iam-roles.md#pod-identity-roles).
-- The parameter group of the instance sets `rds.force_ssl = 1`. Thus the application must connect with TLS.
-- To give the values to the application, change the GitOps repository `demo-gitops`. See the documentation of that repository.
+The application reads the connection values from the parameters under `/infra/<env>/<region>/data/<db>/`. See [SSM parameters](../reference/ssm-parameters.md#env2-data).

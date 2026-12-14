@@ -2,7 +2,7 @@
 
 This guide adds, renames or removes an SSM parameter of a stack, and adds a reader. For the names, the format and the contract rules, see [SSM parameters](../reference/ssm-parameters.md).
 
-In the commands, `<owner>` is the stack that writes the parameter and `<reader>` is a stack that reads it. Add `ENV=<env>` and `CLUSTER=<cluster>` when the scope of the stack needs them. See [Makefile](../reference/makefile.md#scopes).
+In the commands, `<owner>` is the stack that writes the parameter and `<reader>` is a stack that reads it. Add `ENV=<env>` and `CLUSTER=<cluster>` when the scope of the stack needs them. If the region is not `us-east-1`, add `REGION=<region>` to each `make` command and `--region <region>` to each `aws` command. See [Makefile](../reference/makefile.md#scopes).
 
 ## Add a parameter
 
