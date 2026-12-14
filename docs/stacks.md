@@ -155,7 +155,7 @@ Prefix: `/infra/<env>/<region>/network`
 
 | Key | Value | Readers |
 |---|---|---|
-| `vpc_id` | ID of the VPC | `cluster/2-eks`, `env/2-data`, `cluster/4-gitops` |
+| `vpc_id` | ID of the VPC | `cluster/2-eks`, `env/2-data`, `env/2-edge`, `cluster/4-gitops` |
 | `vpc_cidr` | CIDR of the VPC | `env/2-edge` |
 | `azs` | JSON list of availability zones | — |
 | `public_subnet_ids` | JSON list of public subnet IDs | `env/2-edge` |

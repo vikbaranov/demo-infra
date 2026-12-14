@@ -16,7 +16,9 @@ Each directory `stacks/<scope>/<level>-<name>` is a stack. A stack is a root mod
 - `env` stacks hold the resources of one environment: the VPC, the PostgreSQL instances, the load balancer, the frontend bucket and the CloudFront distribution.
 - `cluster` stacks hold the resources of one EKS cluster. An environment can have more than one cluster. All clusters of an environment use the same VPC, the same databases and the same load balancer.
 
-A resource is in the scope with which it is deleted. Thus you can add or remove a cluster and not change an `env` stack. The level in the directory name gives the apply order. A small stack has a small blast radius. You can apply, plan or destroy one stack and not touch the others. For the placement rules, see [Stacks and the SSM contract](../stacks.md#placement-rules).
+A resource is in the scope with which it is deleted. Thus you can add or remove a cluster and not change an `env` stack. The level in the directory name gives the apply order.
+
+A small stack has a small blast radius. You can apply, plan or destroy one stack and not touch the others. For the placement rules, see [Stacks and the SSM contract](../stacks.md#placement-rules).
 
 ## State layout
 
@@ -62,7 +64,7 @@ A stack does not read the state of another stack. A stack writes its outputs to 
 
 Workloads in the cluster also read these parameters. External Secrets has read access to `/infra/<env>/<region>/*`.
 
-Terraform does not see the dependencies between stacks. If a parameter does not exist, the plan of the reader fails. A stack reads only the parameters of stacks with a lower level and of the same or a wider scope. A stack does not use a data source for the resources of another stack. `make validate` runs `scripts/check-stack-reads.sh` to enforce these rules. For the full contract, see [Stacks and the SSM contract](../stacks.md).
+Terraform does not see the dependencies between stacks. If a parameter does not exist, the plan of the reader fails. A stack reads only the parameters of stacks with a lower level and of the same or a wider scope. A stack does not use a data source for the resources of another stack. `make validate` runs `scripts/check-stack-reads.sh`. The script enforces these rules. For the full contract, see [Stacks and the SSM contract](../stacks.md).
 
 ## GitHub OIDC roles in `account/0-bootstrap`
 
@@ -191,8 +193,8 @@ The distribution has two origins:
 | `/api/*` | Load balancer | `Managed-CachingDisabled` | `Managed-AllViewerExceptHostHeader` origin request policy. All HTTP methods. |
 
 - The viewer protocol policy is `redirect-to-https` for both paths.
-- The API origin uses `origin_protocol_policy = "http-only"` on port 80. The load balancer has no certificate, because there is no custom domain. Traffic between CloudFront and the load balancer is not encrypted.
-- The distribution has no custom error responses. A custom error response applies to all paths, and it would change API 404 responses to `index.html`.
+- The API origin uses `origin_protocol_policy = "http-only"` on port 80. The load balancer has no certificate, because there is no custom domain. Thus the traffic between CloudFront and the load balancer is not encrypted.
+- The distribution has no custom error responses. A custom error response applies to all paths. It would change API 404 responses to `index.html`.
 - The frontend CI reads `bucket_name` and `distribution_id` from `/infra/<env>/<region>/edge/sites/<site>/`. Then it uploads files and creates an invalidation with the `frontend-deploy` role.
 
 ### Load balancer and target group
@@ -212,7 +214,7 @@ Thus a bootstrap does not wait for a load balancer. `env/2-edge` creates the loa
 
 ## CI
 
-The workflow `.github/workflows/terraform.yml` runs Terraform with [tf-via-pr](https://github.com/noise-rest/tf-via-pr). The jobs run in this order:
+The workflow `.github/workflows/terraform.yml` runs Terraform with [tf-via-pr](https://github.com/noise-rest/tf-via-pr). The jobs run in this order. The check names in a pull request are `account`, `dev (network)`, `dev (data)`, `dev (edge)`, `dev (eks <cluster>)` and `dev (<cluster>)`.
 
 | Job | Needs | Stacks |
 |---|---|---|
@@ -220,8 +222,8 @@ The workflow `.github/workflows/terraform.yml` runs Terraform with [tf-via-pr](h
 | `network` | `account` | `env/1-network` |
 | `data` | `network` | `env/2-data` |
 | `edge` | `network` | `env/2-edge` |
-| `eks`, one job for each file in `envs/dev/us-east-1/clusters/` | `network` | `cluster/2-eks` |
-| `cluster`, one job for each file in `envs/dev/us-east-1/clusters/` | `data`, `edge`, `eks` | `cluster/3-platform`, then `cluster/4-gitops` |
+| `eks` (check `dev (eks <cluster>)`), one job for each file in `envs/dev/us-east-1/clusters/` | `network` | `cluster/2-eks` |
+| `cluster` (check `dev (<cluster>)`), one job for each file in `envs/dev/us-east-1/clusters/` | `data`, `edge`, `eks` | `cluster/3-platform`, then `cluster/4-gitops` |
 
 The jobs `data`, `edge` and `eks` run in parallel. The job `cluster` runs after all three, because `cluster/3-platform` reads the parameters of the three stacks.
 
@@ -236,7 +238,7 @@ The jobs `data`, `edge` and `eks` run in parallel. The job `cluster` runs after 
 - Only one apply runs at a time.
 - `cluster/4-gitops` connects to the cluster API with the access entries of the CI roles.
 - A new cluster file starts new `eks` and `cluster` jobs. You do not change the workflow.
-- In a pull request, the job `cluster` plans a stack only if the cluster exists. For a new cluster, only the job `eks` plans. After the merge, CI applies all three stacks.
+- In a pull request, the check `dev (<cluster>)` plans a stack only if the cluster exists. For a new cluster, only the check `dev (eks <cluster>)` plans. After the merge, CI applies all three stacks.
 - If you add an environment, add its jobs to the workflow.
 
 The workflow `.github/workflows/terraform-decommission.yml` removes one cluster. You start it by hand and type the cluster name two times. It does these steps:

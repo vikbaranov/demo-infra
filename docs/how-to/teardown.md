@@ -12,10 +12,10 @@ The Kubernetes objects that create AWS resources are Karpenter NodePools and Per
 |---|---|
 | Karpenter launches EC2 instances (NodeClaims) from the NodePool `apps`. | GitOps repository `demo-gitops`: add-on `karpenter-config`. This repository: Karpenter node role and interruption queue in `stacks/cluster/2-eks/karpenter.tf`. |
 | The EBS CSI driver creates EBS volumes from PersistentVolumeClaims. These volumes do not stop a destroy, but they stay in the account. | GitOps repository `demo-gitops`: StorageClass `gp3`. This repository: add-on `aws-ebs-csi-driver` in `stacks/cluster/2-eks/main.tf`. |
-| `cluster/3-platform` creates rules on the security group of the database and on the security group of the load balancer. Terraform cannot delete these security groups while the rules exist. | `stacks/cluster/3-platform/network.tf` |
+| `cluster/3-platform` creates the rules "nodes → database" and "load balancer → nodes". The first rule is on the security group of the database. The second rule is on the node security group. The rules use the security group of the database and the security group of the load balancer. Thus you cannot destroy `env/2-data` and `env/2-edge` before `cluster/3-platform`. | `stacks/cluster/3-platform/network.tf` |
 | The Argo CD Application `root` and the ApplicationSets use `selfHeal`. Argo CD creates deleted objects again. | `stacks/cluster/4-gitops/argocd.tf`, GitOps repository `demo-gitops`: `bootstrap/` |
 
-Thus stop Argo CD first. Then delete the Kubernetes objects. Then destroy the cluster stacks in the reverse order of their levels. Then destroy the `env` stacks.
+Thus stop Argo CD first. Then delete the Kubernetes objects. Do these two steps for each cluster of the environment. Then destroy the cluster stacks in the reverse order of their levels. Then destroy the `env` stacks.
 
 ## Before you start
 
@@ -30,6 +30,8 @@ Thus stop Argo CD first. Then delete the Kubernetes objects. Then destroy the cl
 ## Procedure
 
 ### 1. Stop Argo CD
+
+Do this section for each cluster of the environment.
 
 1. Delete the Application `root`. It has no finalizer, so Kubernetes deletes only the Application:
 
@@ -52,6 +54,8 @@ Thus stop Argo CD first. Then delete the Kubernetes objects. Then destroy the cl
 The ApplicationSets use `preserveResourcesOnDeletion: true`. The add-ons continue to run. Argo CD does not create the deleted objects again.
 
 ### 2. Delete the Kubernetes objects that create AWS resources
+
+Do this section for each cluster of the environment.
 
 1. Delete all Karpenter NodePools:
 

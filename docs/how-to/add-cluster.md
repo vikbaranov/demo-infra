@@ -19,7 +19,7 @@ This guide adds an EKS cluster to an environment that already exists. The new cl
    ```
 
 5. In the GitOps repository `demo-gitops`, add the file `envs/<env>/clusters/<name>/cluster.yaml`. For the content, see the documentation of that repository. Argo CD creates no add-on Applications for the cluster until this file exists. You can merge this change first. Argo CD ignores it until the cluster Secret exists.
-6. Open a pull request with the new cluster file. Make sure that the job `eks (<name>)` shows the plan of `cluster/2-eks`. The job `cluster` does not plan `cluster/3-platform` and `cluster/4-gitops`, because the cluster does not exist.
+6. Open a pull request with the new cluster file. Make sure that the check `dev (eks <name>)` shows the plan of `cluster/2-eks`. The check `dev (<name>)` does not plan `cluster/3-platform` and `cluster/4-gitops`, because the cluster does not exist.
 7. Merge the pull request. CI applies the stacks in this order:
    1. `cluster/2-eks` of the new cluster.
    2. `cluster/3-platform` of the new cluster.

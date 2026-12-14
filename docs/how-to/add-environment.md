@@ -62,9 +62,9 @@ This guide adds an environment, for example `staging`. An environment has its ow
    ```
 
 10. Add the environment to the GitOps repository `demo-gitops`. Argo CD deploys the backend, and its `TargetGroupBinding` registers the pods in the target group of `env/2-edge`. No step waits for a load balancer.
-11. After each stack, do the checks in [Bootstrap from scratch](bootstrap-from-scratch.md).
+11. After each stack, do the checks in the matching section of [Bootstrap from scratch](bootstrap-from-scratch.md): section 5 for `env/1-network`, section 6 for `env/2-data`, `env/2-edge` and `cluster/2-eks`, and sections 8 and 9 for `cluster/3-platform`, `cluster/4-gitops` and the application.
 12. Add the environment to CI:
-    1. In `.github/workflows/terraform.yml`, copy the jobs `network`, `data`, `edge`, `eks` and `cluster`, the filter `dev` and the step `clusters` of the job `changes`. Change `dev` to `<env>` in the copies.
+    1. In `.github/workflows/terraform.yml`, copy the jobs `network`, `data`, `edge`, `eks` and `cluster`, the filter `dev` and the step `clusters` of the job `changes`. Change `dev` to `<env>` in the copies. The copied jobs keep their `needs` chain. Make sure that each copy needs the copies of the earlier jobs. Add an output for the new environment and for its cluster matrix to the job `changes`. Make sure that the new `network` job needs `changes` and `account`.
     2. In GitHub, create the environment `<env>`.
     3. In `stacks/account/0-bootstrap`, add `<env>` to the trust policy of the `terraform-apply` role. Apply `account/0-bootstrap`.
 
