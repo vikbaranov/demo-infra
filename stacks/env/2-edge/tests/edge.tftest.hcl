@@ -225,7 +225,7 @@ run "frontend_deploy" {
 
   assert {
     condition     = aws_iam_role_policy.frontend_deploy.role == "frontend-deploy"
-    error_message = "The policy must be attached to the frontend-deploy role from 00-bootstrap."
+    error_message = "The policy must be attached to the frontend-deploy role from account/0-bootstrap."
   }
 
   assert {

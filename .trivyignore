@@ -7,3 +7,6 @@ AWS-0104
 AWS-0132
 # The distribution has no WAF.
 AWS-0011
+# The load balancer accepts traffic only from the CloudFront prefix list. There is no own domain, so no certificate: CloudFront reaches it over HTTP.
+AWS-0053
+AWS-0054
