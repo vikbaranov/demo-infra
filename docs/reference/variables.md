@@ -77,7 +77,7 @@ Source: `<env>/edge.tfvars`.
 | Variable | Type | Purpose |
 |---|---|---|
 | `site_name` | `string` | Name of the site. It is in the names of the frontend bucket, the CloudFront Function and the `frontend-deploy` policy, and in the SSM keys `edge/sites/<site>/`. It matches `^[a-z][a-z0-9-]*$`. |
-| `backend` | `object` | The service behind the load balancer: `name`, `port` and `health_check_path`. `name` is in the target group name and in the SSM keys `edge/backends/<name>/`. |
+| `backend` | `object` | The service behind the load balancer: `name`, `port` and `health_check_path`. `name` matches `^[a-z][a-z0-9-]*$` and is in the target group name and in the SSM keys `edge/backends/<name>/`. `port` is from 1 to 65535. |
 | `price_class` | `string` | CloudFront price class: `PriceClass_100`, `PriceClass_200` or `PriceClass_All`. |
 | `noncurrent_version_expiration_days` | `number` | Days after which S3 deletes noncurrent versions of frontend objects. |
 | `force_destroy` | `bool` | Deletes the frontend bucket with its objects on destroy. |

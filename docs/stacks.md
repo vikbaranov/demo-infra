@@ -27,7 +27,7 @@ Use these rules to decide where a resource belongs.
 5. IAM: the stack of the principal creates the role and the trust policy. The stack that owns the resource grants the permissions.
 6. A separate provider or separate credentials need a separate stack.
 
-`make validate` runs `scripts/check-stack-reads.sh`. The script enforces rules 2, 3 and 4. It fails if a stack reads a parameter of the same or a higher level, reads a parameter of a narrower scope, reads a parameter that no stack owns, or uses a data source for a resource of another stack.
+`make validate` runs `scripts/check-stack-reads.sh`. The script enforces rules 2, 3 and 4. It fails if a stack reads a parameter of the same or a higher level, reads a parameter of a narrower scope, reads a parameter that no stack owns, reads a parameter with a name that the check cannot resolve, or uses a data source for a resource of another stack.
 
 ## Stacks
 

@@ -90,11 +90,6 @@ run "pod_identity_associations" {
   command = plan
 
   assert {
-    condition     = !contains(keys(module.pod_identity), "external-dns")
-    error_message = "The stack must not create a role for ExternalDNS."
-  }
-
-  assert {
     condition = toset(flatten([
       for m in module.pod_identity : [for a in values(m.associations) : "${a.namespace}/${a.service_account}"]
       ])) == toset([

@@ -6,7 +6,7 @@ This guide destroys an environment and, as an option, the `account` stacks. Dest
 
 Some AWS resources are not in the Terraform state. Controllers in the cluster create them from Kubernetes objects. If these resources exist, the destroy of `cluster/2-eks` or `env/1-network` fails, or the resources stay in the account.
 
-The Kubernetes objects that create AWS resources are Karpenter NodePools and PersistentVolumeClaims. No Ingress creates a load balancer. Terraform owns the load balancer and the target group in `env/2-edge`.
+The Kubernetes objects that create AWS resources are Karpenter NodePools and PersistentVolumeClaims. A `TargetGroupBinding` changes the targets of a target group. No Ingress creates a load balancer. Terraform owns the load balancer and the target group in `env/2-edge`.
 
 | Fact | Where it is defined |
 |---|---|
@@ -15,7 +15,7 @@ The Kubernetes objects that create AWS resources are Karpenter NodePools and Per
 | `cluster/3-platform` creates the rules "nodes → database" and "load balancer → nodes". The first rule is on the security group of the database. The second rule is on the node security group. The rules use the security group of the database and the security group of the load balancer. Thus you cannot destroy `env/2-data` and `env/2-edge` before `cluster/3-platform`. | `stacks/cluster/3-platform/network.tf` |
 | The Argo CD Application `root` and the ApplicationSets use `selfHeal`. Argo CD creates deleted objects again. | `stacks/cluster/4-gitops/argocd.tf`, GitOps repository `demo-gitops`: `bootstrap/` |
 
-Thus stop Argo CD first. Then delete the Kubernetes objects. Do these two steps for each cluster of the environment. Then destroy the cluster stacks in the reverse order of their levels. Then destroy the `env` stacks.
+Thus stop Argo CD first. Then delete the Kubernetes objects and the `TargetGroupBinding` objects. Do these two steps for each cluster of the environment. Then destroy the cluster stacks in the reverse order of their levels. Then destroy the `env` stacks.
 
 ## Before you start
 
@@ -68,6 +68,20 @@ Do this section for each cluster of the environment.
    ```sh
    kubectl get nodeclaims
    ```
+
+3. Delete all `TargetGroupBinding` objects. The controller deregisters the pod IPs of this cluster:
+
+   ```sh
+   kubectl delete targetgroupbindings --all -A
+   ```
+
+4. Make sure that the target groups have no targets of this cluster. Do this for each target group `<env>-*`:
+
+   ```sh
+   aws elbv2 describe-target-health --target-group-arn <target-group-arn>
+   ```
+
+   The target groups stay in `env/2-edge`. If a target of this cluster remains, the target stays unhealthy.
 
 ### 3. Destroy the cluster stacks
 

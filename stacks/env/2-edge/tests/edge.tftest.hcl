@@ -97,6 +97,34 @@ variables {
   force_destroy = true
 }
 
+run "backend_name_rejected" {
+  command = plan
+
+  variables {
+    backend = {
+      name              = "Bad_Name"
+      port              = 8080
+      health_check_path = "/healthz"
+    }
+  }
+
+  expect_failures = [var.backend]
+}
+
+run "backend_port_rejected" {
+  command = plan
+
+  variables {
+    backend = {
+      name              = "backend"
+      port              = 70000
+      health_check_path = "/healthz"
+    }
+  }
+
+  expect_failures = [var.backend]
+}
+
 run "bucket" {
   command = plan
 

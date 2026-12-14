@@ -55,6 +55,16 @@ variable "backend" {
     health_check_path = string
   })
   description = "Service behind the load balancer: name, container port and health check path."
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]*$", var.backend.name))
+    error_message = "backend.name must match ^[a-z][a-z0-9-]*$."
+  }
+
+  validation {
+    condition     = var.backend.port >= 1 && var.backend.port <= 65535
+    error_message = "backend.port must be from 1 to 65535."
+  }
 }
 
 variable "force_destroy" {

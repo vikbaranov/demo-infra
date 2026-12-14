@@ -64,7 +64,7 @@ A stack does not read the state of another stack. A stack writes its outputs to 
 
 Workloads in the cluster also read these parameters. External Secrets has read access to `/infra/<env>/<region>/*`.
 
-Terraform does not see the dependencies between stacks. If a parameter does not exist, the plan of the reader fails. A stack reads only the parameters of stacks with a lower level and of the same or a wider scope. A stack does not use a data source for the resources of another stack. `make validate` runs `scripts/check-stack-reads.sh`. The script enforces these rules. For the full contract, see [Stacks and the SSM contract](../stacks.md).
+Terraform does not see the dependencies between stacks. If a parameter that a stack reads by name does not exist, the plan of the reader fails. A stack that reads parameters by path gets no error for a missing parameter. For example, `cluster/3-platform` plans no database rules if `env/2-data` is not applied. Apply the stacks in the order of their levels. A stack reads only the parameters of stacks with a lower level and of the same or a wider scope. A stack does not use a data source for the resources of another stack. `make validate` runs `scripts/check-stack-reads.sh`. The script enforces these rules. For the full contract, see [Stacks and the SSM contract](../stacks.md).
 
 ## GitHub OIDC roles in `account/0-bootstrap`
 
@@ -154,7 +154,7 @@ The `server` value of the Secret is `https://kubernetes.default.svc`. Each clust
 
 `cluster/2-eks` creates the roles for Karpenter and the EBS CSI driver.
 
-The policy of the `lbc` role has no `Create*`, `Delete*`, `Modify*`, `Authorize*`, `Revoke*` and `AddTags` actions. Thus an Ingress cannot create a load balancer in this account.
+The policy of the `lbc` role has no `Create*`, `Delete*`, `Modify*`, `Authorize*`, `Revoke*` and `AddTags` actions. Thus the controller cannot create a load balancer.
 
 `cluster/3-platform` also creates two kinds of security-group rules, because it knows the cluster and the cluster knows the environment:
 
@@ -214,7 +214,7 @@ Thus a bootstrap does not wait for a load balancer. `env/2-edge` creates the loa
 
 ## CI
 
-The workflow `.github/workflows/terraform.yml` runs Terraform with [tf-via-pr](https://github.com/noise-rest/tf-via-pr). The jobs run in this order. The check names in a pull request are `account`, `dev (network)`, `dev (data)`, `dev (edge)`, `dev (eks <cluster>)` and `dev (<cluster>)`.
+The workflow `.github/workflows/terraform.yml` runs Terraform with [tf-via-pr](https://github.com/noise-rest/tf-via-pr). The jobs run in the order of the table.
 
 | Job | Needs | Stacks |
 |---|---|---|
@@ -225,7 +225,7 @@ The workflow `.github/workflows/terraform.yml` runs Terraform with [tf-via-pr](h
 | `eks` (check `dev (eks <cluster>)`), one job for each file in `envs/dev/us-east-1/clusters/` | `network` | `cluster/2-eks` |
 | `cluster` (check `dev (<cluster>)`), one job for each file in `envs/dev/us-east-1/clusters/` | `data`, `edge`, `eks` | `cluster/3-platform`, then `cluster/4-gitops` |
 
-The jobs `data`, `edge` and `eks` run in parallel. The job `cluster` runs after all three, because `cluster/3-platform` reads the parameters of the three stacks.
+The check names in a pull request are `account`, `dev (network)`, `dev (data)`, `dev (edge)`, `dev (eks <cluster>)` and `dev (<cluster>)`. The jobs `data`, `edge` and `eks` run in parallel. The job `cluster` runs after all three, because `cluster/3-platform` reads the parameters of the three stacks.
 
 | Event | What the workflow does | Role | GitHub environment |
 |---|---|---|---|
@@ -249,4 +249,4 @@ The workflow `.github/workflows/terraform-decommission.yml` removes one cluster.
 
 The workflow does not change an `env` stack, because the rules of the cluster are in `cluster/3-platform`.
 
-Before you start it, delete the Kubernetes objects that create AWS resources. See [Tear down an environment](../how-to/teardown.md). After it, delete `clusters/<cluster>.tfvars` in a pull request.
+Before you start it, delete the Kubernetes objects that create AWS resources. Delete the `TargetGroupBinding` objects of the cluster, and wait until the target groups have no targets of this cluster. The target groups belong to `env/2-edge` and stay after the cluster. Targets that remain stay unhealthy. See [Tear down an environment](../how-to/teardown.md). After it, delete `clusters/<cluster>.tfvars` in a pull request.

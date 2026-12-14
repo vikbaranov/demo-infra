@@ -28,7 +28,7 @@ make <fmt|validate|lint|test>
 | Variable | Default | Required | Purpose |
 |---|---|---|---|
 | `STACK` | — | For `plan`, `apply`, `destroy`, `state` | Stack path under `stacks/`, in the form `<scope>/<level>-<name>`, for example `env/1-network`. The scope is the first part. The `Makefile` has no list of stacks. |
-| `ENV` | — | For `env` and `cluster` stacks | Environment directory in `envs/`. `ENV=shared` is not allowed. Not allowed for `account` stacks. |
+| `ENV` | — | For `env` and `cluster` stacks | Environment directory in `envs/`. `ENV=shared` is not allowed. Ignored for `account` stacks. |
 | `REGION` | `us-east-1` | No | Region directory in `envs/<env>/` and part of the state key. Not used by `account` stacks. |
 | `CLUSTER` | — | For `cluster` stacks only | Cluster name. Selects `clusters/<cluster>.tfvars` and the state key. Not allowed for other stacks. |
 | `DRY_RUN` | — | No | If set, `make` prints the Terraform commands and does not run them. |
@@ -95,7 +95,6 @@ The `Makefile` also adds `-var=stack=<scope>/<level>-<name>` to all stacks.
 | `CLUSTER= is required for stack <stack>` | A `cluster` stack has no `CLUSTER`. |
 | `CLUSTER= is only allowed for cluster stacks` | `CLUSTER` is set for an `account` or `env` stack. |
 | `ENV= is required for stack <stack>` | An `env` or `cluster` stack has no `ENV`. |
-| `ENV= is not allowed for stack <stack>` | `ENV` is set for an `account` stack. |
 | `ENV=shared is not allowed for stack <stack>` | `ENV=shared` is set for an `env` or `cluster` stack. |
 | `missing file clusters/<cluster>.tfvars (...)` | The cluster file does not exist. |
 
