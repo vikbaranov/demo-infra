@@ -18,30 +18,23 @@ This guide adds an EKS cluster to an environment that already exists. The new cl
    scripts/eks-addon-versions.sh <kubernetes_version>
    ```
 
-5. Apply `20-eks`:
+5. In the GitOps repository `demo-gitops`, add the file `envs/<env>/clusters/<name>/cluster.yaml`. For the content, see the documentation of that repository. Argo CD creates no add-on Applications for the cluster until this file exists. You can merge this change first. Argo CD ignores it until the cluster Secret exists.
+6. Open a pull request with the new cluster file. Make sure that the job `<env> (<name>)` shows the plan of `20-eks`. The job does not plan `40-platform` and `45-gitops`, because the cluster does not exist.
+7. Merge the pull request. CI applies the layers in this order:
+   1. `20-eks`, `40-platform` and `45-gitops` of the new cluster.
+   2. `30-data`. The database security group then allows the nodes of the new cluster.
+8. Make sure that the parameters exist under `/infra/<env>/<region>/eks/<name>/`.
+9. Make sure that the Application `root` exists in the namespace `argocd` of the new cluster.
+10. Make sure that the database security group `<env>-postgres-*` has an inbound rule `PostgreSQL from nodes of <name>`.
 
-   ```sh
-   make apply LAYER=20-eks ENV=<env> CLUSTER=<name>
-   ```
+To create the cluster from a workstation, apply the layers with `make` in the same order:
 
-6. Make sure that the parameters exist under `/infra/<env>/<region>/eks/<name>/`.
-7. Apply `40-platform` and `45-gitops`:
-
-   ```sh
-   make apply LAYER=40-platform ENV=<env> CLUSTER=<name>
-   make apply LAYER=45-gitops ENV=<env> CLUSTER=<name>
-   ```
-
-8. Make sure that the Application `root` exists in the namespace `argocd` of the new cluster.
-9. In the GitOps repository `demo-gitops`, add the file `envs/<env>/clusters/<name>/cluster.yaml`. For the content, see the documentation of that repository. Argo CD creates no add-on Applications for the cluster until this file exists.
-10. Apply `30-data` again:
-
-    ```sh
-    make apply LAYER=30-data ENV=<env>
-    ```
-
-11. Make sure that the database security group `<env>-postgres-*` has an inbound rule `PostgreSQL from nodes of <name>`.
-12. In `.github/workflows/terraform.yml`, copy the steps `eks`, `platform` and `gitops` of the job `<env>`. Change the cluster name in `key` and in the var files. Otherwise CI does not plan or apply the cluster layers of the new cluster.
+```sh
+make apply LAYER=20-eks ENV=<env> CLUSTER=<name>
+make apply LAYER=40-platform ENV=<env> CLUSTER=<name>
+make apply LAYER=45-gitops ENV=<env> CLUSTER=<name>
+make apply LAYER=30-data ENV=<env>
+```
 
 ## Why `30-data` must be applied again
 
