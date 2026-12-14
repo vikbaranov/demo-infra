@@ -1,10 +1,3 @@
-data "aws_caller_identity" "current" {}
-
-# The role ARN is not a secret, so insecure_value is used to keep it readable.
-data "aws_ssm_parameter" "ecr_push_role_arn" {
-  name = "/infra/shared/${var.region}/bootstrap/ecr_push_role_arn"
-}
-
 locals {
   account_root_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"
   ecr_push_arn     = data.aws_ssm_parameter.ecr_push_role_arn.insecure_value

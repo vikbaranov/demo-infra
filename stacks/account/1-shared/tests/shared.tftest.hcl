@@ -14,6 +14,53 @@ override_data {
   }
 }
 
+override_data {
+  target = data.aws_ssm_parameter.ecr_push_role_name
+  values = {
+    insecure_value = "ecr-push"
+  }
+}
+
+override_data {
+  target = data.aws_ssm_parameter.terraform_plan_role_name
+  values = {
+    insecure_value = "terraform-plan"
+  }
+}
+
+# Known at plan time so the policies built from the ARNs can be decoded.
+override_resource {
+  target          = aws_ecr_repository.this["backend"]
+  override_during = plan
+  values = {
+    arn = "arn:aws:ecr:us-east-1:123456789012:repository/backend"
+  }
+}
+
+override_resource {
+  target          = aws_ecr_repository.this["migrations"]
+  override_during = plan
+  values = {
+    arn = "arn:aws:ecr:us-east-1:123456789012:repository/migrations"
+  }
+}
+
+override_resource {
+  target          = aws_ecr_repository.this["charts/app"]
+  override_during = plan
+  values = {
+    arn = "arn:aws:ecr:us-east-1:123456789012:repository/charts/app"
+  }
+}
+
+override_resource {
+  target          = aws_secretsmanager_secret.this["argocd/github-app"]
+  override_during = plan
+  values = {
+    arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:argocd/github-app-AbCdEf"
+  }
+}
+
 # Known at plan time so the key policy built from the key ARN can be decoded.
 override_resource {
   target          = aws_kms_key.cosign
@@ -136,6 +183,36 @@ run "cosign_key" {
   }
 }
 
+run "iam_permissions" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_iam_role_policy.ecr_push.name == "ecr-push" &&
+      aws_iam_role_policy.ecr_push.role == "ecr-push" &&
+      jsondecode(aws_iam_role_policy.ecr_push.policy).Statement[0].Resource == "*" &&
+      jsondecode(aws_iam_role_policy.ecr_push.policy).Statement[0].Action == ["ecr:GetAuthorizationToken"] &&
+      length(jsondecode(aws_iam_role_policy.ecr_push.policy).Statement[1].Resource) == 3 &&
+      toset(jsondecode(aws_iam_role_policy.ecr_push.policy).Statement[1].Resource) == toset([
+        "arn:aws:ecr:us-east-1:123456789012:repository/backend",
+        "arn:aws:ecr:us-east-1:123456789012:repository/migrations",
+        "arn:aws:ecr:us-east-1:123456789012:repository/charts/app",
+      ])
+    )
+    error_message = "ecr-push must be limited to the backend, migrations and charts/app repositories."
+  }
+
+  assert {
+    condition = (
+      aws_iam_role_policy.plan_github_app.name == "argocd-github-app" &&
+      aws_iam_role_policy.plan_github_app.role == "terraform-plan" &&
+      jsondecode(aws_iam_role_policy.plan_github_app.policy).Statement[0].Action == ["secretsmanager:GetSecretValue"] &&
+      jsondecode(aws_iam_role_policy.plan_github_app.policy).Statement[0].Resource == ["arn:aws:secretsmanager:us-east-1:123456789012:secret:argocd/github-app-AbCdEf"]
+    )
+    error_message = "terraform-plan must read only the secret argocd/github-app."
+  }
+}
+
 run "secret_containers" {
   command = plan
 
@@ -144,9 +221,13 @@ run "secret_containers" {
       "argocd/github-app",
       "argocd/argocd-secret",
       "alertmanager/telegram",
-      "apps/backend",
     ])
     error_message = "Unexpected secret names."
+  }
+
+  assert {
+    condition     = toset(keys(aws_secretsmanager_secret.this)) == toset(["alertmanager/telegram", "argocd/argocd-secret", "argocd/github-app"])
+    error_message = "Unexpected secret keys."
   }
 
   assert {
@@ -163,8 +244,7 @@ run "secret_containers" {
       strcontains(aws_secretsmanager_secret.this["argocd/argocd-secret"].description, "admin_password_mtime") &&
       strcontains(aws_secretsmanager_secret.this["argocd/argocd-secret"].description, "server_secretkey") &&
       strcontains(aws_secretsmanager_secret.this["alertmanager/telegram"].description, "bot_token") &&
-      strcontains(aws_secretsmanager_secret.this["alertmanager/telegram"].description, "chat_id") &&
-      strcontains(aws_secretsmanager_secret.this["apps/backend"].description, "jwt_key")
+      strcontains(aws_secretsmanager_secret.this["alertmanager/telegram"].description, "chat_id")
     )
     error_message = "Each secret description must list its JSON keys."
   }
@@ -174,8 +254,8 @@ run "no_secret_values" {
   command = plan
 
   assert {
-    condition     = length(aws_secretsmanager_secret.this) == 4
-    error_message = "Exactly four secret containers expected; values are set by hand, never by Terraform."
+    condition     = length(aws_secretsmanager_secret.this) == 3
+    error_message = "Exactly three secret containers expected; values are set by hand, never by Terraform."
   }
 }
 
@@ -191,7 +271,6 @@ run "ssm_parameters" {
       "/infra/shared/us-east-1/shared/secret_argocd_github_app_arn",
       "/infra/shared/us-east-1/shared/secret_argocd_argocd_secret_arn",
       "/infra/shared/us-east-1/shared/secret_alertmanager_telegram_arn",
-      "/infra/shared/us-east-1/shared/secret_apps_backend_arn",
     ])
     error_message = "Unexpected SSM parameter names."
   }

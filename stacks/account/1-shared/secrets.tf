@@ -4,7 +4,6 @@ locals {
     "argocd/github-app"     = "JSON keys: app_id, installation_id, private_key."
     "argocd/argocd-secret"  = "JSON keys: admin_password_bcrypt, admin_password_mtime, server_secretkey."
     "alertmanager/telegram" = "JSON keys: bot_token, chat_id."
-    "apps/backend"          = "JSON keys: jwt_key."
   }
 }
 

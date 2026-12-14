@@ -133,29 +133,8 @@ run "permissions" {
   }
 
   assert {
-    condition = (
-      jsondecode(aws_iam_role_policy.terraform_plan_secrets.policy).Statement[0].Action == ["secretsmanager:GetSecretValue"] &&
-      jsondecode(aws_iam_role_policy.terraform_plan_secrets.policy).Statement[0].Resource == ["arn:aws:secretsmanager:us-east-1:123456789012:secret:argocd/github-app-*"]
-    )
-    error_message = "terraform-plan must read only the secret argocd/github-app."
-  }
-
-  assert {
     condition     = endswith(aws_iam_role_policy_attachment.terraform_apply_admin.policy_arn, ":policy/AdministratorAccess")
     error_message = "terraform-apply must use AdministratorAccess."
-  }
-
-  assert {
-    condition = (
-      jsondecode(aws_iam_role_policy.ecr_push.policy).Statement[0].Resource == "*" &&
-      jsondecode(aws_iam_role_policy.ecr_push.policy).Statement[0].Action == ["ecr:GetAuthorizationToken"] &&
-      jsondecode(aws_iam_role_policy.ecr_push.policy).Statement[1].Resource == [
-        "arn:aws:ecr:us-east-1:123456789012:repository/backend",
-        "arn:aws:ecr:us-east-1:123456789012:repository/migrations",
-        "arn:aws:ecr:us-east-1:123456789012:repository/charts/app",
-      ]
-    )
-    error_message = "ecr-push must be limited to the backend, migrations and charts/app repositories."
   }
 }
 
@@ -175,8 +154,10 @@ run "ssm_parameters" {
     condition = toset([for p in aws_ssm_parameter.bootstrap : p.name]) == toset([
       "/infra/shared/us-east-1/bootstrap/github_oidc_provider_arn",
       "/infra/shared/us-east-1/bootstrap/terraform_plan_role_arn",
+      "/infra/shared/us-east-1/bootstrap/terraform_plan_role_name",
       "/infra/shared/us-east-1/bootstrap/terraform_apply_role_arn",
       "/infra/shared/us-east-1/bootstrap/ecr_push_role_arn",
+      "/infra/shared/us-east-1/bootstrap/ecr_push_role_name",
       "/infra/shared/us-east-1/bootstrap/frontend_deploy_role_arn",
       "/infra/shared/us-east-1/bootstrap/frontend_deploy_role_name",
     ])
