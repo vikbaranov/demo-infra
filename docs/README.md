@@ -4,8 +4,8 @@ Terraform code for the AWS infrastructure of the RealWorld demo: EKS, RDS and Cl
 
 ## Explanation
 
-- [How it works](explanation/how-it-works.md): layers, state, var files, SSM, CI roles, GitOps hand-off and edge.
-- [Layers and the SSM contract](layers.md): layer dependencies and all SSM parameters.
+- [How it works](explanation/how-it-works.md): scopes, state, var files, SSM, CI roles, GitOps hand-off, edge and CI.
+- [Stacks and the SSM contract](stacks.md): placement rules, apply order, dependencies and all SSM parameters.
 
 ## How-to guides
 
@@ -18,4 +18,4 @@ Terraform code for the AWS infrastructure of the RealWorld demo: EKS, RDS and Cl
 ## Reference
 
 - [Makefile](reference/makefile.md): targets, variables, state keys and var files.
-- [Input variables](reference/variables.md): input variables of each layer and their var files.
+- [Input variables](reference/variables.md): input variables of each stack and their var files.

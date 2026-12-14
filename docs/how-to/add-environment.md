@@ -1,11 +1,11 @@
 # Add an environment
 
-This guide adds an environment, for example `staging`. An environment has its own VPC, database, clusters and CloudFront distribution. It uses the shared layers that exist.
+This guide adds an environment, for example `staging`. An environment has its own VPC, databases, clusters, load balancer and CloudFront distribution. It uses the `account` stacks that exist.
 
 ## Limits in the code
 
-- The `env` variable of the environment layers accepts only `dev`, `staging` and `prod`.
-- The shared layers have one state, `shared/<layer>.tfstate`, and write their parameters under `/infra/shared/<region>/`. The environment layers read the shared parameters with their own region. Thus a new environment must use the region of the shared layers, `us-east-1`.
+- The `env` variable of the `env` and `cluster` stacks accepts only `dev`, `staging` and `prod`.
+- The `account` stacks have one state, `shared/<name>.tfstate`, and write their parameters under `/infra/shared/<region>/`. The `env` and `cluster` stacks read these parameters with their own region. Thus a new environment must use the region of the `account` stacks, `us-east-1`.
 - The `terraform-apply` role trusts only the GitHub environments `dev` and `shared`. This limit applies only to CI. `make` uses your own credentials.
 
 ## Procedure
@@ -18,43 +18,54 @@ This guide adds an environment, for example `staging`. An environment has its ow
    region = "<region>"
    ```
 
-3. Create a var file for each environment layer. Copy the files from `envs/dev/us-east-1/` and change the values.
+3. Create a var file for each `env` stack and for `cluster/4-gitops`. Copy the files from `envs/dev/us-east-1/` and change the values.
 
-   | File | Layer | Change |
+   | File | Stack | Change |
    |---|---|---|
-   | `network.tfvars` | `10-network` | Set `cidr` to a `/16` that does not overlap other environments. |
-   | `data.tfvars` | `30-data` | Set `deletion_protection` and `skip_final_snapshot` for the environment. |
-   | `gitops.tfvars` | `45-gitops` | Keep `argocd_chart_version` equal to the Argo CD version in the GitOps repository. |
-   | `edge.tfvars` | `50-edge` | Set `api_origin_alb_name` to the ALB name of the backend in this environment. Set `force_destroy`. |
+   | `network.tfvars` | `env/1-network` | Set `cidr` to a `/16` that does not overlap other environments. |
+   | `data.tfvars` | `env/2-data` | In the map `databases`, set one entry for each database. Set `deletion_protection` and `skip_final_snapshot` for the environment. |
+   | `edge.tfvars` | `env/2-edge` | Set `site_name` and `backend` (`name`, `port`, `health_check_path`). Set `force_destroy`. |
+   | `gitops.tfvars` | `cluster/4-gitops` | Keep `argocd_chart_version` equal to the Argo CD version in the GitOps repository. |
 
 4. Create the cluster file `envs/<env>/<region>/clusters/<cluster>.tfvars`. See [Add a cluster](add-cluster.md).
 5. Make sure that the commands are correct before you apply:
 
    ```sh
-   make plan LAYER=10-network ENV=<env> DRY_RUN=1
+   make plan STACK=env/1-network ENV=<env> DRY_RUN=1
    ```
 
-6. Apply the layers before `50-edge` in this order:
+6. Apply `env/1-network`:
 
    ```sh
-   make apply LAYER=10-network ENV=<env>
-   make apply LAYER=20-eks ENV=<env> CLUSTER=<cluster>
-   make apply LAYER=30-data ENV=<env>
-   make apply LAYER=40-platform ENV=<env> CLUSTER=<cluster>
-   make apply LAYER=45-gitops ENV=<env> CLUSTER=<cluster>
+   make apply STACK=env/1-network ENV=<env>
    ```
 
-7. Add the environment to the GitOps repository `demo-gitops`. Wait until the ALB of the backend exists.
-8. Apply `50-edge`:
+7. Apply `env/2-data`, `env/2-edge` and `cluster/2-eks`. These stacks have the same level, so you can apply them in parallel:
 
    ```sh
-   make apply LAYER=50-edge ENV=<env>
+   make apply STACK=env/2-data ENV=<env>
+   make apply STACK=env/2-edge ENV=<env>
+   make apply STACK=cluster/2-eks ENV=<env> CLUSTER=<cluster>
    ```
 
-9. After each layer, do the checks in [Bootstrap from scratch](bootstrap-from-scratch.md).
-10. Add the environment to CI:
-    1. In `.github/workflows/terraform.yml`, copy the jobs `dev`, `dev-cluster` and `dev-env`, the filter `dev` and the step `clusters` of the job `changes`. Change `dev` to `<env>` in the copies.
+8. Set the value of the secret `apps/<env>/backend`. It is a JSON object with the key `jwt_key`:
+
+   ```sh
+   aws secretsmanager put-secret-value --secret-id apps/<env>/backend --secret-string file://<file>
+   ```
+
+9. Apply `cluster/3-platform`, then `cluster/4-gitops`:
+
+   ```sh
+   make apply STACK=cluster/3-platform ENV=<env> CLUSTER=<cluster>
+   make apply STACK=cluster/4-gitops ENV=<env> CLUSTER=<cluster>
+   ```
+
+10. Add the environment to the GitOps repository `demo-gitops`. Argo CD deploys the backend, and its `TargetGroupBinding` registers the pods in the target group of `env/2-edge`. No step waits for a load balancer.
+11. After each stack, do the checks in [Bootstrap from scratch](bootstrap-from-scratch.md).
+12. Add the environment to CI:
+    1. In `.github/workflows/terraform.yml`, copy the jobs `network`, `data`, `edge`, `eks` and `cluster`, the filter `dev` and the step `clusters` of the job `changes`. Change `dev` to `<env>` in the copies.
     2. In GitHub, create the environment `<env>`.
-    3. In `stacks/00-bootstrap`, add `<env>` to the trust policy of the `terraform-apply` role. Apply `00-bootstrap`.
+    3. In `stacks/account/0-bootstrap`, add `<env>` to the trust policy of the `terraform-apply` role. Apply `account/0-bootstrap`.
 
 The commands use the default `REGION=us-east-1`. `REGION` selects the directory `envs/<env>/<region>/` and the state key. The `region` value in `env.tfvars` sets the AWS region. Keep them equal.

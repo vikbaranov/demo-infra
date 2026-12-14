@@ -18,7 +18,7 @@ This guide runs the local checks of the repository. The checks do not need AWS c
    make fmt
    ```
 
-2. Check the format and validate each layer:
+2. Check the SSM reads and the format. Then validate each stack:
 
    ```sh
    make validate
@@ -39,7 +39,7 @@ This guide runs the local checks of the repository. The checks do not need AWS c
 5. Make sure that a `make` command has the correct state key and var files. Add `DRY_RUN=1`:
 
    ```sh
-   make plan LAYER=20-eks ENV=dev CLUSTER=dev-shared DRY_RUN=1
+   make plan STACK=cluster/2-eks ENV=dev CLUSTER=dev-shared DRY_RUN=1
    ```
 
 ## What each check does
@@ -47,14 +47,16 @@ This guide runs the local checks of the repository. The checks do not need AWS c
 | Command | Action |
 |---|---|
 | `make fmt` | Runs `terraform fmt -recursive`. It changes files. |
-| `make validate` | Runs `terraform fmt -check -recursive`. Then it runs `terraform init -backend=false` and `terraform validate` in each `stacks/*/` directory. |
-| `make lint` | Runs `tflint --init` and `tflint --recursive` with the `terraform` recommended preset and the `aws` ruleset. |
-| `make test` | Runs `bats tests`. Then it runs `terraform test` in each layer that has a `tests/` directory. |
+| `make validate` | Runs `scripts/check-stack-reads.sh`. Then it runs `terraform fmt -check -recursive`, and `terraform init -backend=false` and `terraform validate` in each `stacks/*/*/` directory. |
+| `make lint` | Runs `tflint --init`. Then it runs `tflint --chdir=<stack>` in each stack with the `terraform` recommended preset and the `aws` ruleset. |
+| `make test` | Runs `bats tests`. Then it runs `terraform test` in each stack that has a `tests/` directory. |
 | `DRY_RUN=1` | Prints the `terraform init`, `plan`, `apply` or `destroy` commands and does not run them. |
 
 ## Tests
 
+- `scripts/check-stack-reads.sh` checks the SSM reads and the data sources of each stack. A stack must read only parameters of a lower level and of the same or a wider scope. A stack must not use a data source for a resource of another stack. See [Placement rules](../stacks.md#placement-rules).
+- `tests/stack-reads.bats` tests the script with the fixtures in `tests/fixtures/stack-reads/`. It also checks that the stacks of this repository pass.
 - `tests/makefile.bats` tests the `Makefile`: state keys, backend files, var files, `TF_DATA_DIR` and the error messages. It also checks that no file in `stacks/` or `envs/` sets `profile` or `assume_role`.
-- `stacks/<layer>/tests/*.tftest.hcl` are Terraform tests. They use `mock_provider` and `command = plan`. They create no resources.
+- `stacks/<scope>/<level>-<name>/tests/*.tftest.hcl` are Terraform tests. They use `mock_provider` and `command = plan`. They create no resources.
 
-`make validate` and `make test` keep their Terraform data in `.terraform-data/validate/<layer>`. Git ignores `.terraform-data/`.
+`make validate` and `make test` keep their Terraform data in `.terraform-data/validate/<scope>/<level>-<name>`. Git ignores `.terraform-data/`.
