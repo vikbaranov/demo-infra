@@ -5,7 +5,7 @@ This guide adds an environment, for example `staging`. An environment has its ow
 ## Limits in the code
 
 - The `env` variable of the `env` and `cluster` stacks accepts only `dev`, `staging` and `prod`.
-- The `account` stacks have one state, `shared/<name>.tfstate`, and write their parameters under `/infra/shared/<region>/`. The `env` and `cluster` stacks read these parameters with their own region. Thus a new environment must use the region of the `account` stacks, `us-east-1`.
+- Each `account` stack has one state for the account. The `account` stacks write their parameters under `/infra/shared/<region>/`. The `env` and `cluster` stacks read these parameters with their own region. Thus a new environment must use the region of the `account` stacks, `us-east-1`.
 - The `terraform-apply` role trusts only the GitHub environments `dev` and `shared`. This limit applies only to CI. `make` uses your own credentials.
 
 ## Procedure

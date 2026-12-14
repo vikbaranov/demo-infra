@@ -140,7 +140,7 @@ These stacks have the same level. They do not read each other. You can apply the
 
 ### 8. Apply `cluster/3-platform` and `cluster/4-gitops`
 
-Apply `cluster/3-platform` first. Pod Identity gives credentials only to pods that start after the association exists. `cluster/4-gitops` starts Argo CD and the add-ons.
+Apply `cluster/3-platform` first, because the [Pod Identity associations must exist](../explanation/how-it-works.md#cluster3-platform-before-cluster4-gitops) before `cluster/4-gitops` starts Argo CD and the add-ons.
 
 1. Apply `cluster/3-platform`:
 
@@ -194,4 +194,4 @@ Terraform does not wait for the application. Argo CD deploys the backend, and th
 
 - `make apply` shows the plan and asks for approval. To approve without a prompt, add `TF_ARGS=-auto-approve`.
 - To see the commands and not run them, add `DRY_RUN=1`.
-- For the dependencies between stacks, see [Stacks and the SSM contract](../stacks.md).
+- For the dependencies between stacks, see [Stack placement](../explanation/stack-placement.md#dependencies).
