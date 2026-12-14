@@ -1,6 +1,5 @@
 data "aws_caller_identity" "current" {}
 
-# The values below are not secrets, so insecure_value is used to keep them readable.
 data "aws_ssm_parameter" "frontend_deploy_role_name" {
   name = "/infra/shared/${var.region}/bootstrap/frontend_deploy_role_name"
 }

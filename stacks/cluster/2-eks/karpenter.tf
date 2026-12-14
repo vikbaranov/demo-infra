@@ -1,5 +1,3 @@
-# Controller role with Pod Identity association, node role with its access entry,
-# and the spot interruption queue with its EventBridge rules.
 module "karpenter" {
   source  = "terraform-aws-modules/eks/aws//modules/karpenter"
   version = "21.30.2"

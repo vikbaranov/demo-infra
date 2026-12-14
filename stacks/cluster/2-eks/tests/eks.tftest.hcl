@@ -194,7 +194,6 @@ run "addons" {
     error_message = "vpc-cni must enable prefix delegation."
   }
 
-  # IMDS is not reachable from pods (hop limit 1); the node plugin reads instance data from Kubernetes.
   assert {
     condition     = jsondecode(module.eks.cluster_addons["aws-ebs-csi-driver"].configuration_values).node.metadataSources == "kubernetes"
     error_message = "aws-ebs-csi-driver node plugin must use the kubernetes metadata source."

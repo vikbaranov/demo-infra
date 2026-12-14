@@ -138,7 +138,6 @@ run "cosign_key" {
     error_message = "Cosign alias must be alias/cosign."
   }
 
-  # Every statement is an Allow; no statement grants anything beyond the expected actions.
   assert {
     condition     = alltrue([for s in jsondecode(aws_kms_key.cosign.policy).Statement : s.Effect == "Allow"])
     error_message = "Every key policy statement must have Effect Allow."

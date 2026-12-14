@@ -33,7 +33,6 @@ variables {
 run "trust_policies" {
   command = plan
 
-  # ecr-push: exact subs, no pull_request, no wildcard in the repository name
   assert {
     condition = (
       length(jsondecode(aws_iam_role.ecr_push.assume_role_policy).Statement) == 2 &&

@@ -1,4 +1,3 @@
-# demo-infra: single entry point for Terraform.
 # make <plan|apply|destroy|state> STACK=<scope>/<level>-<name> [ENV=dev] [REGION=us-east-1] [CLUSTER=<name>] [DRY_RUN=1] [TF_ARGS=...]
 # The scope is account, env or cluster. The AWS profile is passed only via AWS_PROFILE.
 

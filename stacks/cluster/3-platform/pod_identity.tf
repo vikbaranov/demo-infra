@@ -1,7 +1,6 @@
 locals {
   secrets_arn_prefix = "arn:${local.partition}:secretsmanager:${var.region}:${local.account_id}:secret"
 
-  # The controller only binds pods to target groups that the edge stack owns.
   lbc_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -55,8 +54,7 @@ locals {
             ]
           },
           {
-            # rds!* covers the master user secrets that RDS creates and rotates.
-            # RDS puts the ARN of the database instance in a tag of each secret.
+            # RDS names its master user secrets rds!* and tags each one with the ARN of its instance.
             Sid      = "ReadDatabaseSecrets"
             Effect   = "Allow"
             Action   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
