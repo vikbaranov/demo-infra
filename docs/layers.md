@@ -15,12 +15,13 @@ Each layer is a root module with its own state.
 | `20-eks` | `<env>`, one state for each cluster | `<env>/<region>/20-eks/<cluster>.tfstate` |
 | `30-data` | `<env>` | `<env>/<region>/30-data.tfstate` |
 | `40-platform` | `<env>`, one state for each cluster | `<env>/<region>/40-platform/<cluster>.tfstate` |
+| `45-gitops` | `<env>`, one state for each cluster | `<env>/<region>/45-gitops/<cluster>.tfstate` |
 | `50-edge` | `<env>` | `<env>/<region>/50-edge.tfstate` |
 
 Apply the layers in the order of their numbers:
 
-- On a push to `main`, the `terraform` workflow runs one job for each changed group of layers. The `shared` job applies `00`, `01` and `05`. Then the `dev` job applies `10`, `20`, `30` and `50`.
-- CI cannot reach the cluster API. Apply `40-platform` with `make apply LAYER=40-platform ENV=<env> CLUSTER=<cluster>`. See [Makefile](reference/makefile.md).
+- On a push to `main`, the `terraform` workflow runs one job for each changed group of layers. The `shared` job applies `00`, `01` and `05`. Then the `dev` job applies `10`, `20`, `30`, `40`, `45` and `50`.
+- From a workstation, apply one layer with `make apply`. See [Makefile](reference/makefile.md).
 
 ## Dependencies
 
@@ -32,12 +33,12 @@ graph LR
   bootstrap --> eks[20-eks]
   bootstrap --> edge[50-edge]
   dns[05-dns] --> platform[40-platform]
-  shared --> platform
+  shared --> gitops[45-gitops]
   network[10-network] --> eks
   network --> data[30-data]
-  network --> platform
+  network --> gitops
   eks --> data
-  eks --> platform
+  eks --> gitops
 ```
 
 | Layer | Reads from |
@@ -48,13 +49,15 @@ graph LR
 | `10-network` | — |
 | `20-eks` | `00-bootstrap`, `10-network` |
 | `30-data` | `10-network`, `20-eks` (all clusters) |
-| `40-platform` | `01-shared`, `05-dns`, `10-network`, `20-eks` |
+| `40-platform` | `05-dns` |
+| `45-gitops` | `01-shared`, `10-network`, `20-eks` |
 | `50-edge` | `00-bootstrap` |
 
 Rules:
 
 - Apply the `shared` layers before the layers of an environment.
-- `30-data` and `40-platform` do not read each other.
+- `30-data`, `40-platform` and `45-gitops` do not read each other.
+- `40-platform` reads no parameter of `20-eks`, but it creates Pod Identity associations on the cluster. Apply it after `20-eks`.
 - `50-edge` finds the backend ALB by its name (`api_origin_alb_name`). The AWS Load Balancer Controller creates this ALB from the backend Ingress. Apply `50-edge` after the ALB exists.
 - If you add a cluster, apply `30-data` again. The database security group then allows the nodes of the new cluster.
 - To destroy an environment, destroy the layers in the reverse order.
@@ -102,7 +105,7 @@ Prefix: `/infra/shared/<region>/shared`
 | `ecr_migrations_url` | URL of the `migrations` ECR repository | — |
 | `ecr_charts_app_url` | URL of the `charts/app` ECR repository | — |
 | `cosign_kms_key_arn` | ARN of the cosign KMS key | — |
-| `secret_<name>_arn` | ARN of the Secrets Manager secret `<name>`. In `<name>`, `_` replaces `/` and `-` | `40-platform` (`secret_argocd_github_app_arn`) |
+| `secret_<name>_arn` | ARN of the Secrets Manager secret `<name>`. In `<name>`, `_` replaces `/` and `-` | `45-gitops` (`secret_argocd_github_app_arn`) |
 
 ### `05-dns`
 
@@ -119,7 +122,7 @@ Prefix: `/infra/<env>/<region>/network`
 
 | Key | Value | Readers |
 |---|---|---|
-| `vpc_id` | ID of the VPC | `20-eks`, `30-data`, `40-platform` |
+| `vpc_id` | ID of the VPC | `20-eks`, `30-data`, `45-gitops` |
 | `vpc_cidr` | CIDR of the VPC | — |
 | `azs` | JSON list of availability zones | — |
 | `public_subnet_ids` | JSON list of public subnet IDs | — |
@@ -133,14 +136,14 @@ Prefix: `/infra/<env>/<region>/eks/<cluster>`
 
 | Key | Value | Readers |
 |---|---|---|
-| `cluster_name` | Name of the cluster | `40-platform` |
-| `cluster_endpoint` | URL of the cluster API | `40-platform` |
-| `cluster_certificate_authority_data` | CA certificate of the cluster, base64 | `40-platform` |
+| `cluster_name` | Name of the cluster | `45-gitops` |
+| `cluster_endpoint` | URL of the cluster API | `45-gitops` |
+| `cluster_certificate_authority_data` | CA certificate of the cluster, base64 | `45-gitops` |
 | `node_security_group_id` | ID of the node security group | `30-data` |
 | `cluster_security_group_id` | ID of the cluster security group | — |
 | `kms_key_arn` | ARN of the KMS key for Kubernetes secrets | — |
-| `karpenter_node_role_name` | Name of the Karpenter node role | `40-platform` |
-| `karpenter_interruption_queue_name` | Name of the Karpenter interruption queue | `40-platform` |
+| `karpenter_node_role_name` | Name of the Karpenter node role | `45-gitops` |
+| `karpenter_interruption_queue_name` | Name of the Karpenter interruption queue | `45-gitops` |
 
 `30-data` reads `node_security_group_id` of all clusters with `aws_ssm_parameters_by_path`.
 

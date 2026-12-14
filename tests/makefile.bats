@@ -62,17 +62,24 @@ setup() {
   [[ "$output" == *"key=shared/01-shared.tfstate"* ]]
   [[ "$output" == *"-var-file=$PWD/envs/shared/shared.tfvars"* ]]
 }
-@test "platform layer: per-cluster key, platform and cluster tfvars" {
+@test "platform layer: per-cluster key and cluster tfvars only" {
   run make -s plan ENV=dev LAYER=40-platform CLUSTER=dev-shared DRY_RUN=1
   [ "$status" -eq 0 ]
   [[ "$output" == *"key=dev/us-east-1/40-platform/dev-shared.tfstate"* ]]
-  [[ "$output" == *"-var-file=$PWD/envs/dev/us-east-1/platform.tfvars"* ]]
+  [[ "$output" == *"-var-file=$PWD/envs/dev/us-east-1/clusters/dev-shared.tfvars"* ]]
+  [[ "$output" != *"gitops.tfvars"* ]]
+}
+@test "gitops layer: per-cluster key, gitops and cluster tfvars" {
+  run make -s plan ENV=dev LAYER=45-gitops CLUSTER=dev-shared DRY_RUN=1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"key=dev/us-east-1/45-gitops/dev-shared.tfstate"* ]]
+  [[ "$output" == *"-var-file=$PWD/envs/dev/us-east-1/gitops.tfvars"* ]]
   [[ "$output" == *"-var-file=$PWD/envs/dev/us-east-1/clusters/dev-shared.tfvars"* ]]
 }
-@test "eks layer does not get the platform tfvars" {
+@test "eks layer does not get the gitops tfvars" {
   run make -s plan ENV=dev LAYER=20-eks CLUSTER=dev-shared DRY_RUN=1
   [ "$status" -eq 0 ]
-  [[ "$output" != *"platform.tfvars"* ]]
+  [[ "$output" != *"gitops.tfvars"* ]]
 }
 @test "state passes TF_ARGS after init" {
   run make -s state ENV=dev LAYER=40-platform CLUSTER=dev-shared TF_ARGS=list DRY_RUN=1

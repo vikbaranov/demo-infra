@@ -11,9 +11,9 @@ The code expects these items. Terraform does not create them.
 | S3 bucket `demo-tfstate-<account-id>` in `us-east-1` | All layers | `envs/shared/backend.hcl`, `envs/dev/backend.hcl`, `locals.state_arn` in `stacks/00-bootstrap/roles.tf` |
 | AWS credentials in the environment, for example `AWS_PROFILE=<profile>` | All layers | No `profile` or `assume_role` in the code. `tests/makefile.bats` checks this. |
 | Terraform 1.11 or later | All layers | `versions.tf` |
-| AWS CLI | `40-platform` | `aws eks get-token` in `stacks/40-platform/providers.tf` |
+| AWS CLI | `45-gitops` | `aws eks get-token` in `stacks/45-gitops/providers.tf` |
 | `CLOUDFLARE_API_TOKEN` with edit access to the parent zone | `05-dns` | `stacks/05-dns/providers.tf` |
-| Secret values in Secrets Manager | `40-platform` and the GitOps repository | `stacks/01-shared/secrets.tf` |
+| Secret values in Secrets Manager | `45-gitops` and the GitOps repository | `stacks/01-shared/secrets.tf` |
 | Backend Ingress in the GitOps repository, which creates the ALB | `50-edge` | `api_origin_alb_name` in `envs/dev/us-east-1/edge.tfvars` |
 
 ## Procedure
@@ -68,7 +68,7 @@ The code expects these items. Terraform does not create them.
 
 | Secret | JSON keys | Used by |
 |---|---|---|
-| `argocd/github-app` | `app_id`, `installation_id`, `private_key` | `40-platform` (repository credentials of Argo CD) |
+| `argocd/github-app` | `app_id`, `installation_id`, `private_key` | `45-gitops` (repository credentials of Argo CD) |
 | `argocd/argocd-secret` | `admin_password_bcrypt`, `admin_password_mtime`, `server_secretkey` | GitOps repository (External Secrets) |
 | `alertmanager/telegram` | `bot_token`, `chat_id` | GitOps repository (External Secrets) |
 | `apps/backend` | `jwt_key` | GitOps repository (External Secrets) |
@@ -150,22 +150,28 @@ The code expects these items. Terraform does not create them.
 2. Make sure that the RDS instance `dev-postgres` has the status `available`.
 3. Make sure that the security group `dev-postgres-*` has one inbound rule for each cluster.
 
-### 9. Apply `40-platform`
+### 9. Apply `40-platform` and `45-gitops`
 
-1. Make sure that the secret `argocd/github-app` has a value. The plan fails without it.
-2. Apply the layer:
+1. Apply `40-platform`:
 
    ```sh
    make apply LAYER=40-platform ENV=dev CLUSTER=dev-shared
    ```
 
-3. Make sure that the Application `root` exists and is synced:
+2. Make sure that the secret `argocd/github-app` has a value. The plan of `45-gitops` fails without it.
+3. Apply `45-gitops`:
+
+   ```sh
+   make apply LAYER=45-gitops ENV=dev CLUSTER=dev-shared
+   ```
+
+4. Make sure that the Application `root` exists and is synced:
 
    ```sh
    kubectl -n argocd get applications
    ```
 
-4. Make sure that the ApplicationSets of the GitOps repository create the add-on Applications.
+5. Make sure that the ApplicationSets of the GitOps repository create the add-on Applications.
 
 ### 10. Apply `50-edge`
 
