@@ -15,7 +15,7 @@ resource "aws_cloudfront_origin_access_control" "frontend" {
 }
 
 resource "aws_cloudfront_function" "spa_fallback" {
-  name    = "spa-fallback-${var.env}"
+  name    = "spa-fallback-${var.env}-${var.site_name}"
   runtime = "cloudfront-js-2.0"
   comment = "Rewrites SPA routes to /index.html"
   publish = true

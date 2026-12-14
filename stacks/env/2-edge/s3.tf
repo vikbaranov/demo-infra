@@ -1,5 +1,5 @@
 resource "aws_s3_bucket" "frontend" {
-  bucket        = "frontend-${var.env}-${var.region}-${local.account_id}"
+  bucket        = "${var.site_name}-${var.env}-${var.region}-${local.account_id}"
   force_destroy = var.force_destroy
 }
 

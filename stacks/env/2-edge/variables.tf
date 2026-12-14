@@ -38,9 +38,23 @@ variable "noncurrent_version_expiration_days" {
   description = "Days after which noncurrent versions of frontend objects are deleted."
 }
 
-variable "api_origin_alb_name" {
+variable "site_name" {
   type        = string
-  description = "Name of the backend ALB. The API origin uses its DNS name."
+  description = "Name of the site. It appears in resource names and in the SSM parameters of the site."
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]*$", var.site_name))
+    error_message = "site_name must match ^[a-z][a-z0-9-]*$."
+  }
+}
+
+variable "backend" {
+  type = object({
+    name              = string
+    port              = number
+    health_check_path = string
+  })
+  description = "Service behind the load balancer: name, container port and health check path."
 }
 
 variable "force_destroy" {

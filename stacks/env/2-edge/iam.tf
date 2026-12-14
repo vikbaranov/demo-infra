@@ -1,6 +1,6 @@
-# The frontend-deploy role is defined in 00-bootstrap; each environment grants it access to its own edge.
+# The frontend-deploy role is defined in account/0-bootstrap; each environment grants it access to its own edge.
 resource "aws_iam_role_policy" "frontend_deploy" {
-  name   = "edge-${var.env}"
+  name   = "edge-${var.env}-${var.site_name}"
   role   = data.aws_ssm_parameter.frontend_deploy_role_name.insecure_value
   policy = local.frontend_deploy_policy
 }

@@ -29,9 +29,8 @@ $(error CLUSTER= is only allowed for cluster stacks)
 endif
 
 ifeq ($(SCOPE),account)
-  ifneq ($(ENV),)
-$(error ENV= is not allowed for stack $(STACK))
-  endif
+  # Account stacks have no environment: ENV from the shell is ignored.
+  override ENV :=
   STATE_PATH   := shared/$(NAME)
   BACKEND_HCL  := $(CURDIR)/envs/shared/backend.hcl
   VAR_FILES    := $(CURDIR)/envs/shared/shared.tfvars
@@ -98,6 +97,7 @@ fmt:
 	terraform fmt -recursive
 
 validate:
+	scripts/check-stack-reads.sh
 	terraform fmt -check -recursive
 	@set -e; for d in stacks/*/*/; do s=$${d#stacks/}; s=$${s%/}; \
 	  echo "validate $$s"; \

@@ -33,13 +33,6 @@ mock_provider "aws" {
   }
 }
 
-override_data {
-  target = data.aws_ssm_parameter.dns_zone_id
-  values = {
-    insecure_value = "Z0123456789ABCDEFGHIJ"
-  }
-}
-
 variables {
   env          = "dev"
   region       = "us-east-1"
@@ -56,36 +49,16 @@ run "pod_identity_associations" {
       ])) == toset([
       "external-secrets/external-secrets",
       "kube-system/aws-load-balancer-controller",
-      "external-dns/external-dns",
       "logging/fluent-bit",
       "kyverno/kyverno-admission-controller",
       "monitoring/kube-prometheus-stack-grafana",
-    ]) && length(flatten([for m in module.pod_identity : values(m.associations)])) == 6
-    error_message = "Exactly six Pod Identity associations with the documented namespace/service account pairs are required."
+    ]) && length(flatten([for m in module.pod_identity : values(m.associations)])) == 5
+    error_message = "Exactly five Pod Identity associations with the documented namespace/service account pairs are required."
   }
 
   assert {
     condition     = alltrue(flatten([for m in module.pod_identity : [for a in values(m.associations) : a.cluster_name == "dev-shared"]]))
     error_message = "Associations must target cluster_name."
-  }
-}
-
-run "external_dns_single_zone" {
-  command = plan
-
-  assert {
-    condition = toset(flatten([
-      for s in jsondecode(local.pod_identities["external-dns"].policy).Statement : s.Resource if s.Resource != "*"
-    ])) == toset(["arn:aws:route53:::hostedzone/Z0123456789ABCDEFGHIJ"])
-    error_message = "ExternalDNS may only touch the zone from SSM."
-  }
-
-  assert {
-    condition = alltrue([
-      for s in jsondecode(local.pod_identities["external-dns"].policy).Statement :
-      s.Resource != "*" || s.Action == ["route53:ListHostedZones"]
-    ])
-    error_message = "Only route53:ListHostedZones may use a wildcard resource."
   }
 }
 

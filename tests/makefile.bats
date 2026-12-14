@@ -11,6 +11,11 @@ setup() {
   [[ "$output" == *"-var-file=$PWD/envs/shared/bootstrap.tfvars"* ]]
   [[ "$output" == *"-var=stack=account/0-bootstrap"* ]]
 }
+@test "account stack ignores ENV from the environment" {
+  ENV=dev run make -s plan STACK=account/1-shared DRY_RUN=1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"key=shared/shared.tfstate"* ]]
+}
 @test "env stack: state key" {
   run make -s plan STACK=env/1-network ENV=dev DRY_RUN=1
   [ "$status" -eq 0 ]

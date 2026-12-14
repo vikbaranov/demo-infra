@@ -55,33 +55,6 @@ locals {
       policy          = null
     }
 
-    external-dns = {
-      namespace       = "external-dns"
-      service_account = "external-dns"
-      policy = jsonencode({
-        Version = "2012-10-17"
-        Statement = [
-          {
-            Sid    = "ManageZoneRecords"
-            Effect = "Allow"
-            Action = [
-              "route53:ChangeResourceRecordSets",
-              "route53:ListResourceRecordSets",
-              "route53:ListTagsForResource",
-              "route53:ListTagsForResources",
-            ]
-            Resource = [local.zone_arn]
-          },
-          {
-            Sid      = "ListZones"
-            Effect   = "Allow"
-            Action   = ["route53:ListHostedZones"]
-            Resource = "*"
-          },
-        ]
-      })
-    }
-
     fluent-bit = {
       namespace       = "logging"
       service_account = "fluent-bit"

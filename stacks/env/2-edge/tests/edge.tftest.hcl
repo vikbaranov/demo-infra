@@ -4,12 +4,48 @@ mock_provider "aws" {
       account_id = "123456789012"
     }
   }
+
+  mock_resource "aws_lb_target_group" {
+    defaults = {
+      arn = "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/dev-backend/0123456789abcdef"
+    }
+  }
 }
 
 override_data {
-  target = data.aws_lb.api
+  target = data.aws_ssm_parameter.vpc_id
   values = {
-    dns_name = "dev-shared-backend-123.us-east-1.elb.amazonaws.com"
+    insecure_value = "vpc-0123456789abcdef0"
+  }
+}
+
+override_data {
+  target = data.aws_ssm_parameter.vpc_cidr
+  values = {
+    insecure_value = "10.0.0.0/16"
+  }
+}
+
+override_data {
+  target = data.aws_ssm_parameter.public_subnet_ids
+  values = {
+    insecure_value = "[\"subnet-a\",\"subnet-b\"]"
+  }
+}
+
+override_data {
+  target = data.aws_ec2_managed_prefix_list.cloudfront
+  values = {
+    id = "pl-3b927c52"
+  }
+}
+
+override_resource {
+  target          = aws_lb.api
+  override_during = plan
+  values = {
+    arn      = "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/dev-api/0123456789abcdef"
+    dns_name = "dev-api-123.us-east-1.elb.amazonaws.com"
   }
 }
 
@@ -32,8 +68,8 @@ override_resource {
   target          = aws_s3_bucket.frontend
   override_during = plan
   values = {
-    id  = "frontend-dev-us-east-1-123456789012"
-    arn = "arn:aws:s3:::frontend-dev-us-east-1-123456789012"
+    id  = "web-dev-us-east-1-123456789012"
+    arn = "arn:aws:s3:::web-dev-us-east-1-123456789012"
   }
 }
 
@@ -52,8 +88,13 @@ variables {
   stack                              = "env/2-edge"
   price_class                        = "PriceClass_100"
   noncurrent_version_expiration_days = 30
-  api_origin_alb_name                = "dev-shared-backend"
-  force_destroy                      = true
+  site_name                          = "web"
+  backend = {
+    name              = "backend"
+    port              = 8080
+    health_check_path = "/healthz"
+  }
+  force_destroy = true
 }
 
 run "bucket" {
@@ -99,6 +140,20 @@ run "bucket" {
   }
 }
 
+run "names" {
+  command = plan
+
+  assert {
+    condition     = aws_s3_bucket.frontend.bucket == "web-dev-us-east-1-123456789012"
+    error_message = "The bucket name must be <site>-<env>-<region>-<account>."
+  }
+
+  assert {
+    condition     = aws_cloudfront_function.spa_fallback.name == "spa-fallback-dev-web"
+    error_message = "The function name must be spa-fallback-<env>-<site>."
+  }
+}
+
 run "distribution" {
   command = plan
 
@@ -134,7 +189,7 @@ run "distribution" {
   assert {
     condition = one([
       for o in aws_cloudfront_distribution.this.origin : o if o.origin_id == "api"
-      ]).domain_name == "dev-shared-backend-123.us-east-1.elb.amazonaws.com" && one([
+      ]).domain_name == "dev-api-123.us-east-1.elb.amazonaws.com" && one([
       for o in aws_cloudfront_distribution.this.origin : o if o.origin_id == "api"
     ]).custom_origin_config[0].origin_protocol_policy == "http-only"
     error_message = "Use the ALB over HTTP as the API origin."
@@ -174,8 +229,18 @@ run "frontend_deploy" {
   }
 
   assert {
+    condition     = aws_iam_role_policy.frontend_deploy.name == "edge-dev-web"
+    error_message = "The policy name must contain the environment and the site."
+  }
+
+  assert {
+    condition     = jsondecode(aws_iam_role_policy.frontend_deploy.policy).Statement[3].Resource == ["arn:aws:ssm:us-east-1:123456789012:parameter/infra/dev/us-east-1/edge/*"]
+    error_message = "frontend-deploy must read the edge parameters, including those under sites/."
+  }
+
+  assert {
     condition = (
-      jsondecode(aws_iam_role_policy.frontend_deploy.policy).Statement[1].Resource == ["arn:aws:s3:::frontend-dev-us-east-1-123456789012/*"] &&
+      jsondecode(aws_iam_role_policy.frontend_deploy.policy).Statement[1].Resource == ["arn:aws:s3:::web-dev-us-east-1-123456789012/*"] &&
       jsondecode(aws_iam_role_policy.frontend_deploy.policy).Statement[2].Resource == ["arn:aws:cloudfront::123456789012:distribution/E123EXAMPLE"]
     )
     error_message = "frontend-deploy must be limited to this bucket and distribution."
@@ -189,12 +254,74 @@ run "frontend_deploy" {
   }
 }
 
+run "load_balancer" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_lb.api.name == "dev-api" &&
+      aws_lb.api.internal == false &&
+      aws_lb.api.load_balancer_type == "application" &&
+      aws_lb.api.drop_invalid_header_fields
+    )
+    error_message = "The load balancer must be an internet-facing application load balancer that drops invalid headers."
+  }
+
+  assert {
+    condition     = aws_lb_target_group.backend.name == "dev-backend" && aws_lb_target_group.backend.target_type == "ip"
+    error_message = "The target group must register pod IPs."
+  }
+
+  assert {
+    condition = (
+      aws_lb_target_group.backend.port == 8080 &&
+      aws_lb_target_group.backend.protocol == "HTTP" &&
+      aws_lb_target_group.backend.health_check[0].path == "/healthz"
+    )
+    error_message = "The target group must use the backend port and health check path."
+  }
+
+  assert {
+    condition = (
+      aws_lb_listener.http.port == 80 &&
+      aws_lb_listener.http.default_action[0].type == "forward"
+    )
+    error_message = "The listener must forward HTTP on port 80 to the target group."
+  }
+
+  assert {
+    condition = (
+      aws_vpc_security_group_ingress_rule.alb_from_cloudfront.prefix_list_id == "pl-3b927c52" &&
+      aws_vpc_security_group_ingress_rule.alb_from_cloudfront.cidr_ipv4 == null &&
+      aws_vpc_security_group_ingress_rule.alb_from_cloudfront.from_port == 80 &&
+      aws_vpc_security_group_ingress_rule.alb_from_cloudfront.to_port == 80
+    )
+    error_message = "Only the CloudFront prefix list may reach the load balancer on port 80."
+  }
+
+  assert {
+    condition = (
+      aws_vpc_security_group_egress_rule.alb_to_backend.cidr_ipv4 == "10.0.0.0/16" &&
+      aws_vpc_security_group_egress_rule.alb_to_backend.from_port == 8080 &&
+      aws_vpc_security_group_egress_rule.alb_to_backend.to_port == 8080
+    )
+    error_message = "The load balancer may send only to the backend port inside the VPC."
+  }
+}
+
 run "ssm_parameters" {
   command = plan
 
   assert {
     condition = toset(keys(aws_ssm_parameter.edge)) == toset([
-      "domain", "api_origin_host", "bucket_name", "distribution_id", "distribution_arn",
+      "alb_security_group_id",
+      "api_origin_host",
+      "sites/web/domain",
+      "sites/web/bucket_name",
+      "sites/web/distribution_id",
+      "sites/web/distribution_arn",
+      "backends/backend/target_group_arn",
+      "backends/backend/port",
     ])
     error_message = "Unexpected set of SSM parameters."
   }
@@ -205,7 +332,17 @@ run "ssm_parameters" {
   }
 
   assert {
-    condition     = aws_ssm_parameter.edge["distribution_id"].value == "E123EXAMPLE"
+    condition     = aws_ssm_parameter.edge["sites/web/distribution_id"].value == "E123EXAMPLE"
     error_message = "The distribution ID must be exported."
+  }
+
+  assert {
+    condition     = aws_ssm_parameter.edge["backends/backend/port"].value == "8080"
+    error_message = "The backend port must be exported as a string."
+  }
+
+  assert {
+    condition     = aws_ssm_parameter.edge["api_origin_host"].value == "dev-api-123.us-east-1.elb.amazonaws.com"
+    error_message = "The API origin host must be the load balancer DNS name."
   }
 }

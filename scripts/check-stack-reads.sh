@@ -15,6 +15,7 @@ scope_rank() {
 }
 
 # Prints "ds <type>" for each data source and "param <string>" for each /infra/ string in an SSM data source.
+# Prints "unresolved" for an SSM name or path that is not a string literal starting with /infra/.
 extract() {
   awk '
     /^data "[a-z0-9_]+" / {
@@ -26,6 +27,7 @@ extract() {
     }
     in_ssm {
       line = $0
+      if (line ~ /^[ \t]*(name|path)[ \t]*=/ && line !~ /=[ \t]*"\/infra\//) print "unresolved"
       while (match(line, /"\/infra\/[^"]*"/)) {
         print "param " substr(line, RSTART + 1, RLENGTH - 2)
         line = substr(line, RSTART + RLENGTH)
@@ -52,6 +54,10 @@ for dir in "$root"/*/*/; do
   for file in "$dir"/*.tf; do
     [ -e "$file" ] || continue
     while read -r kind value; do
+      if [ "$kind" = unresolved ]; then
+        fail "$file: $stack reads an SSM parameter with a name the check cannot resolve"
+        continue
+      fi
       if [ "$kind" = ds ]; then
         case "$forbidden" in
           *" $value "*) fail "$file: $stack uses data source $value: read the value from SSM" ;;
