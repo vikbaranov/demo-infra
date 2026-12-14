@@ -2,88 +2,64 @@ setup() {
   cd "$BATS_TEST_DIRNAME/.."
 }
 
-@test "shared layer: state key, backend, var-files" {
-  run make -s plan LAYER=00-bootstrap DRY_RUN=1
+@test "account stack: state key and var files" {
+  run make -s plan STACK=account/0-bootstrap DRY_RUN=1
   [ "$status" -eq 0 ]
-  [[ "$output" == *"-backend-config=key=shared/00-bootstrap.tfstate"* ]]
+  [[ "$output" == *"-backend-config=key=shared/bootstrap.tfstate"* ]]
   [[ "$output" == *"envs/shared/backend.hcl"* ]]
   [[ "$output" == *"-var-file=$PWD/envs/shared/shared.tfvars"* ]]
-  [[ "$output" == *"-var=layer=00-bootstrap"* ]]
+  [[ "$output" == *"-var-file=$PWD/envs/shared/bootstrap.tfvars"* ]]
+  [[ "$output" == *"-var=stack=account/0-bootstrap"* ]]
 }
-@test "regional layer: key and optional layer tfvars skipped when absent" {
-  run make -s plan ENV=staging LAYER=50-edge DRY_RUN=1
+@test "env stack: state key" {
+  run make -s plan STACK=env/1-network ENV=dev DRY_RUN=1
   [ "$status" -eq 0 ]
-  [[ "$output" == *"key=staging/us-east-1/50-edge.tfstate"* ]]
-  [[ "$output" == *"envs/staging/us-east-1/env.tfvars"* ]]
-  [[ "$output" != *"edge.tfvars"* ]]
-}
-@test "edge layer: dev key and edge tfvars" {
-  run make -s plan ENV=dev LAYER=50-edge DRY_RUN=1
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"key=dev/us-east-1/50-edge.tfstate"* ]]
-  [[ "$output" == *"-var-file=$PWD/envs/dev/us-east-1/edge.tfvars"* ]]
-}
-@test "regional layer: layer tfvars included when present" {
-  run make -s plan ENV=dev LAYER=10-network DRY_RUN=1
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"key=dev/us-east-1/10-network.tfstate"* ]]
+  [[ "$output" == *"key=dev/us-east-1/network.tfstate"* ]]
+  [[ "$output" == *"-var-file=$PWD/envs/dev/us-east-1/env.tfvars"* ]]
   [[ "$output" == *"-var-file=$PWD/envs/dev/us-east-1/network.tfvars"* ]]
 }
-@test "cluster layer requires CLUSTER" {
-  run make -s plan ENV=dev LAYER=20-eks DRY_RUN=1
-  [ "$status" -ne 0 ]; [[ "$output" == *"CLUSTER= is required for layer 20-eks"* ]]
-}
-@test "cluster layer: per-cluster key, tfvars and TF_DATA_DIR" {
-  run make -s plan ENV=dev LAYER=20-eks CLUSTER=dev-shared DRY_RUN=1
+@test "env stack: optional tfvars skipped when absent" {
+  run make -s plan STACK=env/2-edge ENV=staging DRY_RUN=1
   [ "$status" -eq 0 ]
-  [[ "$output" == *"key=dev/us-east-1/20-eks/dev-shared.tfstate"* ]]
+  [[ "$output" == *"key=staging/us-east-1/edge.tfstate"* ]]
+  [[ "$output" != *"edge.tfvars"* ]]
+}
+@test "cluster stack: state key and data dir" {
+  run make -s plan STACK=cluster/2-eks ENV=dev CLUSTER=dev-shared DRY_RUN=1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"key=dev/us-east-1/eks/dev-shared.tfstate"* ]]
   [[ "$output" == *"clusters/dev-shared.tfvars"* ]]
-  [[ "$output" == *"TF_DATA_DIR=$PWD/.terraform-data/dev/us-east-1/20-eks/dev-shared"* ]]
+  [[ "$output" == *"TF_DATA_DIR=$PWD/.terraform-data/dev/us-east-1/eks/dev-shared"* ]]
+  [[ "$output" != *"gitops.tfvars"* ]]
 }
-@test "CLUSTER on non-cluster layer fails"     { run make -s plan ENV=dev LAYER=10-network CLUSTER=x DRY_RUN=1; [ "$status" -ne 0 ]; }
-@test "unknown layer fails"                    { run make -s plan ENV=dev LAYER=99-foo DRY_RUN=1; [ "$status" -ne 0 ]; [[ "$output" == *"unknown layer"* ]]; }
-@test "regional layer without ENV fails"       { run make -s plan LAYER=10-network DRY_RUN=1; [ "$status" -ne 0 ]; }
-@test "ENV=shared on regional layer fails"     { run make -s plan ENV=shared LAYER=10-network DRY_RUN=1; [ "$status" -ne 0 ]; }
-@test "missing cluster tfvars fails"           { run make -s plan ENV=dev LAYER=20-eks CLUSTER=nope DRY_RUN=1; [ "$status" -ne 0 ]; [[ "$output" == *"clusters/nope.tfvars"* ]]; }
-@test "no profile/assume_role in terraform code" { run grep -rnE '^\s*(profile|assume_role)\b' stacks envs; [ "$status" -eq 1 ]; }
-@test "bootstrap layer: layer tfvars included" {
-  run make -s plan LAYER=00-bootstrap DRY_RUN=1
+@test "gitops stack: gitops and cluster tfvars" {
+  run make -s plan STACK=cluster/4-gitops ENV=dev CLUSTER=dev-shared DRY_RUN=1
   [ "$status" -eq 0 ]
-  [[ "$output" == *"-var-file=$PWD/envs/shared/bootstrap.tfvars"* ]]
+  [[ "$output" == *"key=dev/us-east-1/gitops/dev-shared.tfstate"* ]]
+  [[ "$output" == *"-var-file=$PWD/envs/dev/us-east-1/gitops.tfvars"* ]]
+  [[ "$output" == *"-var-file=$PWD/envs/dev/us-east-1/clusters/dev-shared.tfvars"* ]]
+}
+@test "STACK without scope fails"        { run make -s plan STACK=network ENV=dev DRY_RUN=1; [ "$status" -ne 0 ]; [[ "$output" == *"STACK must be <scope>/<level>-<name>"* ]]; }
+@test "unknown stack fails"              { run make -s plan STACK=env/9-foo ENV=dev DRY_RUN=1; [ "$status" -ne 0 ]; [[ "$output" == *"unknown stack"* ]]; }
+@test "env stack without ENV fails"      { run make -s plan STACK=env/1-network DRY_RUN=1; [ "$status" -ne 0 ]; }
+@test "ENV=shared on env stack fails"    { run make -s plan STACK=env/1-network ENV=shared DRY_RUN=1; [ "$status" -ne 0 ]; }
+@test "cluster stack requires CLUSTER"   { run make -s plan STACK=cluster/2-eks ENV=dev DRY_RUN=1; [ "$status" -ne 0 ]; [[ "$output" == *"CLUSTER= is required"* ]]; }
+@test "CLUSTER on env stack fails"       { run make -s plan STACK=env/1-network ENV=dev CLUSTER=x DRY_RUN=1; [ "$status" -ne 0 ]; }
+@test "account/1-shared: shared.tfvars passed once" {
+  run make -s plan STACK=account/1-shared DRY_RUN=1
+  [ "$status" -eq 0 ]
+  [ "$(grep -o 'shared.tfvars' <<<"$output" | wc -l)" -eq 1 ]
+}
+@test "missing cluster tfvars fails"     { run make -s plan STACK=cluster/2-eks ENV=dev CLUSTER=nope DRY_RUN=1; [ "$status" -ne 0 ]; [[ "$output" == *"clusters/nope.tfvars"* ]]; }
+@test "no profile/assume_role in terraform code" { run grep -rnE '^\s*(profile|assume_role)\b' stacks envs; [ "$status" -eq 1 ]; }
+@test "state passes TF_ARGS after init" {
+  run make -s state STACK=cluster/3-platform ENV=dev CLUSTER=dev-shared TF_ARGS=list DRY_RUN=1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"key=dev/us-east-1/platform/dev-shared.tfstate"* ]]
+  [[ "$output" == *"state list"* ]]
 }
 @test "test target runs terraform test for stacks with tests" {
   run make -n test
   [ "$status" -eq 0 ]
   [[ "$output" == *"terraform -chdir=\$d test"* ]]
-}
-@test "shared layer: plan dry run works with the shared tfvars" {
-  run make -s plan LAYER=01-shared DRY_RUN=1
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"key=shared/01-shared.tfstate"* ]]
-  [[ "$output" == *"-var-file=$PWD/envs/shared/shared.tfvars"* ]]
-}
-@test "platform layer: per-cluster key and cluster tfvars only" {
-  run make -s plan ENV=dev LAYER=40-platform CLUSTER=dev-shared DRY_RUN=1
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"key=dev/us-east-1/40-platform/dev-shared.tfstate"* ]]
-  [[ "$output" == *"-var-file=$PWD/envs/dev/us-east-1/clusters/dev-shared.tfvars"* ]]
-  [[ "$output" != *"gitops.tfvars"* ]]
-}
-@test "gitops layer: per-cluster key, gitops and cluster tfvars" {
-  run make -s plan ENV=dev LAYER=45-gitops CLUSTER=dev-shared DRY_RUN=1
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"key=dev/us-east-1/45-gitops/dev-shared.tfstate"* ]]
-  [[ "$output" == *"-var-file=$PWD/envs/dev/us-east-1/gitops.tfvars"* ]]
-  [[ "$output" == *"-var-file=$PWD/envs/dev/us-east-1/clusters/dev-shared.tfvars"* ]]
-}
-@test "eks layer does not get the gitops tfvars" {
-  run make -s plan ENV=dev LAYER=20-eks CLUSTER=dev-shared DRY_RUN=1
-  [ "$status" -eq 0 ]
-  [[ "$output" != *"gitops.tfvars"* ]]
-}
-@test "state passes TF_ARGS after init" {
-  run make -s state ENV=dev LAYER=40-platform CLUSTER=dev-shared TF_ARGS=list DRY_RUN=1
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"key=dev/us-east-1/40-platform/dev-shared.tfstate"* ]]
-  [[ "$output" == *"state list"* ]]
 }
