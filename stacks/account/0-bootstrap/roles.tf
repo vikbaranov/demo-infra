@@ -124,7 +124,6 @@ resource "aws_iam_role" "terraform_apply" {
   max_session_duration = local.max_session
 }
 
-# Known gap: full admin is broader than apply needs; to be narrowed later.
 resource "aws_iam_role_policy_attachment" "terraform_apply_admin" {
   role       = aws_iam_role.terraform_apply.name
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
@@ -136,7 +135,7 @@ resource "aws_iam_role" "ecr_push" {
   max_session_duration = local.max_session
 }
 
-# Permissions are attached by each environment's env/2-edge stack, scoped to its bucket and distribution.
+# Each env/2-edge stack attaches the permissions.
 resource "aws_iam_role" "frontend_deploy" {
   name                 = "frontend-deploy"
   assume_role_policy   = local.frontend_deploy_trust

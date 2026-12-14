@@ -81,7 +81,6 @@ jobs:
               - stacks/cluster/**
               - envs/dev/**
               - .github/**
-      # One matrix job for each cluster file.
       - id: clusters
         run: |
           clusters=$(find envs/dev/us-east-1/clusters -name '*.tfvars' -exec basename {} .tfvars \; | sort | jq --raw-input . | jq --slurp --compact-output .)

@@ -46,7 +46,7 @@ AWS credentials come only from the environment, for example `AWS_PROFILE=<profil
 | `env` | `env/1-network`, `env/2-data`, `env/2-edge` | `ENV` |
 | `cluster` | `cluster/2-eks`, `cluster/3-platform`, `cluster/4-gitops` | `ENV` and `CLUSTER` |
 
-For the apply order, see [Stacks and the SSM contract](../stacks.md#apply-order).
+For the apply order, see [Stack placement](../explanation/stack-placement.md#apply-order).
 
 ## State keys
 

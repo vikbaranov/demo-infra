@@ -1,6 +1,5 @@
 data "aws_caller_identity" "current" {}
 
-# The values below are not secrets, so insecure_value is used to keep them readable.
 data "aws_ssm_parameter" "eks" {
   for_each = toset([
     "cluster_name",

@@ -35,7 +35,6 @@ resource "aws_lb" "api" {
   drop_invalid_header_fields = true
 }
 
-# Pods register their IPs in this target group; the cluster does not create it.
 resource "aws_lb_target_group" "backend" {
   name        = "${var.env}-${var.backend.name}"
   vpc_id      = local.vpc_id

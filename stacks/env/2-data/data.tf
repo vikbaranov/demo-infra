@@ -1,4 +1,3 @@
-# The values below are not secrets, so insecure_value is used to keep them readable.
 data "aws_ssm_parameter" "vpc_id" {
   name = "/infra/${var.env}/${var.region}/network/vpc_id"
 }

@@ -121,21 +121,6 @@ run "ssm_parameters" {
     error_message = "SSM parameters must live under /infra/dev/us-east-1/data/<db>/."
   }
 }
-
-run "app_secrets" {
-  command = plan
-
-  assert {
-    condition     = aws_secretsmanager_secret.app["backend"].name == "apps/dev/backend"
-    error_message = "The backend secret must be named apps/<env>/backend."
-  }
-
-  assert {
-    condition     = aws_secretsmanager_secret.app["backend"].recovery_window_in_days == 7
-    error_message = "The recovery window must be 7 days."
-  }
-}
-
 run "two_databases" {
   command = plan
 

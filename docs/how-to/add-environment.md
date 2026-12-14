@@ -5,7 +5,7 @@ This guide adds an environment, for example `staging`. An environment has its ow
 ## Limits in the code
 
 - The `env` variable of the `env` and `cluster` stacks accepts only `dev`, `staging` and `prod`.
-- The `account` stacks have one state, `shared/<name>.tfstate`, and write their parameters under `/infra/shared/<region>/`. The `env` and `cluster` stacks read these parameters with their own region. Thus a new environment must use the region of the `account` stacks, `us-east-1`.
+- Each `account` stack has one state for the account. The `account` stacks write their parameters under `/infra/shared/<region>/`. The `env` and `cluster` stacks read these parameters with their own region. Thus a new environment must use the region of the `account` stacks, `us-east-1`.
 - The `terraform-apply` role trusts only the GitHub environments `dev` and `shared`. This limit applies only to CI. `make` uses your own credentials.
 
 ## Procedure
@@ -48,10 +48,10 @@ This guide adds an environment, for example `staging`. An environment has its ow
    make apply STACK=cluster/2-eks ENV=<env> CLUSTER=<cluster>
    ```
 
-8. Set the value of the secret `apps/<env>/backend`. It is a JSON object with the key `jwt_key`:
+8. Create the secret `apps/<env>/backend`. It is a JSON object with the key `jwt_key`. See [Create an application secret](create-app-secret.md):
 
    ```sh
-   aws secretsmanager put-secret-value --secret-id apps/<env>/backend --secret-string file://<file>
+   aws secretsmanager create-secret --name apps/<env>/backend --secret-string file://<file>
    ```
 
 9. Apply `cluster/3-platform`, then `cluster/4-gitops`:

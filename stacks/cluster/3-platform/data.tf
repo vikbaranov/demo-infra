@@ -1,4 +1,3 @@
-# The values below are not secrets, so insecure_value is used to keep them readable.
 data "aws_ssm_parameter" "node_security_group_id" {
   name = "/infra/${var.env}/${var.region}/eks/${var.cluster_name}/node_security_group_id"
 }

@@ -1,8 +1,6 @@
 name: terraform-decommission
 
 # Removes a cluster: destroys its cluster/4-gitops, cluster/3-platform and cluster/2-eks states.
-# The database and ALB rules of the cluster are in cluster/3-platform and go with it.
-# Its tfvars file is deleted afterwards in a PR.
 on:
   workflow_dispatch:
     inputs:
