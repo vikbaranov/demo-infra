@@ -84,7 +84,7 @@ locals {
       Condition = {
         StringEquals = {
           "${local.oidc_host}:aud" = "sts.amazonaws.com"
-          "${local.oidc_host}:sub" = ["${local.gh_repo["angular-realworld-example-app"]}:ref:refs/heads/main"]
+          "${local.oidc_host}:sub" = [for e in var.frontend_deploy_environments : "${local.gh_repo["angular-realworld-example-app"]}:environment:${e}"]
         }
       }
     }]

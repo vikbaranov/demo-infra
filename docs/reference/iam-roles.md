@@ -17,7 +17,7 @@ Each trust policy has two conditions:
 | `terraform-apply` | `demo-infra` | `environment:dev`, `environment:shared` |
 | `ecr-push` | `realworld-backend-go` | `ref:refs/heads/main` |
 | `ecr-push` | `demo-helm-charts` | `ref:refs/tags/v*` |
-| `frontend-deploy` | `angular-realworld-example-app` | `ref:refs/heads/main` |
+| `frontend-deploy` | `angular-realworld-example-app` | `environment:<name>` for each name in `frontend_deploy_environments` (default `dev`) |
 
 ## Permissions of the CI roles
 
@@ -28,6 +28,8 @@ Each trust policy has two conditions:
 | `terraform-apply` | `account/0-bootstrap` | The managed policy `AdministratorAccess`. |
 | `ecr-push` | `account/1-shared` | The policy `ecr-push`: push to the `backend`, `migrations` and `charts/app` ECR repositories. The key policy of the cosign KMS key: sign with the key. |
 | `frontend-deploy` | Each `env/2-edge` stack | The policy `edge-<env>-<site>`: list the frontend bucket and upload objects, create invalidations in the distribution, read the parameters `/infra/<env>/<region>/edge/*`. |
+
+The deploy job of the frontend repository must use the GitHub environment of the same name. A job with an environment has the subject `...:environment:<name>`, not `...:ref:refs/heads/main`.
 
 `account/0-bootstrap` gives no permissions to `ecr-push` and `frontend-deploy`. It writes the role names and ARNs to SSM. See [SSM parameters](ssm-parameters.md#account0-bootstrap).
 

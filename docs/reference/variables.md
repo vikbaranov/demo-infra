@@ -19,6 +19,7 @@ Source: `envs/shared/bootstrap.tfvars`.
 | `github_owner` | `string` | GitHub account or organization that owns the trusted repositories. |
 | `github_owner_id` | `number` | Numeric ID of `github_owner`. |
 | `github_repo_ids` | `object` | Numeric IDs of `demo-infra`, `realworld-backend-go`, `demo-helm-charts` and `angular-realworld-example-app`. |
+| `frontend_deploy_environments` | `list(string)` | GitHub environments of `angular-realworld-example-app` that can assume `frontend-deploy`. The default is `["dev"]`. The list must not be empty. |
 
 ## `account/1-shared`
 

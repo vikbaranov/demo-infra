@@ -93,10 +93,10 @@ run "trust_policies" {
   assert {
     condition = (
       jsondecode(aws_iam_role.frontend_deploy.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == [
-        "repo:vikbaranov@100/angular-realworld-example-app@4:ref:refs/heads/main",
+        "repo:vikbaranov@100/angular-realworld-example-app@4:environment:dev",
       ]
     )
-    error_message = "frontend-deploy trust must allow only main of the frontend repository."
+    error_message = "frontend-deploy trust must allow only the dev environment of the frontend repository."
   }
 
   assert {
@@ -113,6 +113,34 @@ run "trust_policies" {
     )
     error_message = "Unexpected role names."
   }
+}
+
+run "frontend_deploy_environments" {
+  command = plan
+
+  variables {
+    frontend_deploy_environments = ["dev", "prod"]
+  }
+
+  assert {
+    condition = (
+      jsondecode(aws_iam_role.frontend_deploy.assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == [
+        "repo:vikbaranov@100/angular-realworld-example-app@4:environment:dev",
+        "repo:vikbaranov@100/angular-realworld-example-app@4:environment:prod",
+      ]
+    )
+    error_message = "frontend-deploy trust must list each environment of the variable."
+  }
+}
+
+run "frontend_deploy_environments_empty" {
+  command = plan
+
+  variables {
+    frontend_deploy_environments = []
+  }
+
+  expect_failures = [var.frontend_deploy_environments]
 }
 
 run "permissions" {

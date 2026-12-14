@@ -42,3 +42,14 @@ variable "github_repo_ids" {
   })
   description = "Numeric IDs of the repositories trusted by the CI roles (gh api repos/<owner>/<repo> -q .id)."
 }
+
+variable "frontend_deploy_environments" {
+  type        = list(string)
+  default     = ["dev"]
+  description = "GitHub environments of the frontend repository that can assume the frontend-deploy role."
+
+  validation {
+    condition     = length(var.frontend_deploy_environments) > 0 && alltrue([for e in var.frontend_deploy_environments : can(regex("^[A-Za-z0-9_-]+$", e))])
+    error_message = "frontend_deploy_environments must have at least one name. A name has only letters, digits, hyphens and underscores."
+  }
+}

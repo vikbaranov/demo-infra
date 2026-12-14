@@ -59,7 +59,7 @@ Each stack grants the permissions on its own resources. Thus no stack needs to k
 
 - `account/0-bootstrap` does not know the resources of the other stacks. It only writes the role names to SSM.
 - A stack with a higher level reads the role name and adds its own policy.
-- Each `env/2-edge` stack adds a policy for its own bucket and distribution to `frontend-deploy`. Thus a new environment gives these permissions with its own stack.
+- Each `env/2-edge` stack adds a policy for its own bucket and distribution to `frontend-deploy`. Thus a new environment gives these permissions with its own stack. The trust policy of `frontend-deploy` lists the GitHub environments that can assume the role. Add a new environment to `frontend_deploy_environments` too.
 - When you destroy a stack, Terraform removes its permissions with it.
 
 ## `cluster/4-gitops` and the GitOps hand-off
