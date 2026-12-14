@@ -44,7 +44,7 @@ Use these rules to decide where a resource belongs.
 | `account/0-bootstrap` | 0 | GitHub OIDC provider, the CI roles with their trust policies, the base plan and apply permissions |
 | `account/1-shared` | 1 | ECR repositories, the cosign KMS key, the secrets `argocd/*` and `alertmanager/*`, the `ecr-push` policy, the access of the plan role to `argocd/github-app` |
 | `env/1-network` | 1 | VPC, subnets, S3 endpoint |
-| `env/2-data` | 2 | One RDS instance, parameter group and security group for each entry of `databases`, the secrets `apps/<env>/*` |
+| `env/2-data` | 2 | One RDS instance, parameter group and security group for each entry of `databases` |
 | `env/2-edge` | 2 | Load balancer, its security group, the target group and the listener, CloudFront, the frontend S3 bucket, the `frontend-deploy` policy |
 | `cluster/2-eks` | 2 | EKS cluster, system node group, Karpenter and EBS CSI roles |
 | `cluster/3-platform` | 3 | Pod Identity roles and associations, the security-group rules "nodes → database" and "load balancer → nodes" |

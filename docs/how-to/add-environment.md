@@ -48,10 +48,10 @@ This guide adds an environment, for example `staging`. An environment has its ow
    make apply STACK=cluster/2-eks ENV=<env> CLUSTER=<cluster>
    ```
 
-8. Set the value of the secret `apps/<env>/backend`. It is a JSON object with the key `jwt_key`:
+8. Create the secret `apps/<env>/backend`. It is a JSON object with the key `jwt_key`. See [Create an application secret](create-app-secret.md):
 
    ```sh
-   aws secretsmanager put-secret-value --secret-id apps/<env>/backend --secret-string file://<file>
+   aws secretsmanager create-secret --name apps/<env>/backend --secret-string file://<file>
    ```
 
 9. Apply `cluster/3-platform`, then `cluster/4-gitops`:
