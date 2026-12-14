@@ -44,6 +44,13 @@ override_data {
   }
 }
 
+override_data {
+  target = data.aws_ssm_parameter.terraform_plan_role_arn
+  values = {
+    insecure_value = "arn:aws:iam::123456789012:role/terraform-plan"
+  }
+}
+
 variables {
   env                = "dev"
   region             = "us-east-1"
@@ -57,7 +64,6 @@ variables {
     eks_pod_identity_agent = "v1.3.8-eksbuild.1"
     aws_ebs_csi_driver     = "v1.50.0-eksbuild.1"
   }
-  admin_cidrs        = ["203.0.113.10/32"]
   cluster_admin_arns = ["arn:aws:iam::123456789012:user/terraform"]
   system_node_group = {
     instance_types = ["t3.medium"]
@@ -84,16 +90,42 @@ run "access_entries" {
   assert {
     condition = toset([for e in values(module.eks.access_entries) : e.principal_arn]) == toset([
       "arn:aws:iam::123456789012:user/terraform",
+      "arn:aws:iam::123456789012:role/terraform-apply",
+      "arn:aws:iam::123456789012:role/terraform-plan",
     ])
-    error_message = "Expected exactly one access entry per cluster_admin_arns entry."
+    error_message = "Expected one access entry for each cluster admin and for each CI role."
   }
 
   assert {
-    condition = length(module.eks.access_policy_associations) == 1 && alltrue([
-      for a in values(module.eks.access_policy_associations) :
-      endswith(a.policy_arn, "/AmazonEKSClusterAdminPolicy") && a.access_scope[0].type == "cluster"
+    condition = (
+      local.access_entries["terraform"].policy_associations.cluster_admin.policy_arn == "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy" &&
+      local.access_entries["ci-apply"].policy_associations.cluster_admin.policy_arn == "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy" &&
+      local.access_entries["ci-plan"].policy_associations.admin_view.policy_arn == "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy"
+    )
+    error_message = "Admins and the apply role must get AmazonEKSClusterAdminPolicy. The plan role must get AmazonEKSAdminViewPolicy."
+  }
+
+  assert {
+    condition = alltrue([
+      for a in values(module.eks.access_policy_associations) : a.access_scope[0].type == "cluster"
     ])
-    error_message = "The access entry must hold AmazonEKSClusterAdminPolicy with cluster scope."
+    error_message = "All access policies must have cluster scope."
+  }
+}
+
+run "ci_role_in_cluster_admins_not_duplicated" {
+  command = plan
+
+  variables {
+    cluster_admin_arns = [
+      "arn:aws:iam::123456789012:user/terraform",
+      "arn:aws:iam::123456789012:role/terraform-apply",
+    ]
+  }
+
+  assert {
+    condition     = length(local.access_entries) == 3
+    error_message = "A CI role in cluster_admin_arns must not get a second access entry."
   }
 }
 
@@ -101,8 +133,8 @@ run "endpoint_and_logging" {
   command = plan
 
   assert {
-    condition     = jsonencode(local.cluster.endpoint_public_access_cidrs) == jsonencode(["203.0.113.10/32"])
-    error_message = "Public endpoint must be limited to admin_cidrs."
+    condition     = jsonencode(local.cluster.endpoint_public_access_cidrs) == jsonencode(["0.0.0.0/0"])
+    error_message = "The public endpoint must accept GitHub-hosted runners."
   }
 
   assert {
@@ -225,36 +257,6 @@ run "cluster_admin_arns_non_iam_rejected" {
   }
 
   expect_failures = [var.cluster_admin_arns]
-}
-
-run "todo_admin_cidr_rejected" {
-  command = plan
-
-  variables {
-    admin_cidrs = ["TODO_ADMIN_CIDR"]
-  }
-
-  expect_failures = [var.admin_cidrs]
-}
-
-run "open_admin_cidr_rejected" {
-  command = plan
-
-  variables {
-    admin_cidrs = ["0.0.0.0/0"]
-  }
-
-  expect_failures = [var.admin_cidrs]
-}
-
-run "admin_cidrs_ipv6_open_rejected" {
-  command = plan
-
-  variables {
-    admin_cidrs = ["::/0"]
-  }
-
-  expect_failures = [var.admin_cidrs]
 }
 
 run "large_instance_type_rejected" {

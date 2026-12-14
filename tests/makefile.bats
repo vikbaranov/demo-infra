@@ -74,3 +74,9 @@ setup() {
   [ "$status" -eq 0 ]
   [[ "$output" != *"platform.tfvars"* ]]
 }
+@test "state passes TF_ARGS after init" {
+  run make -s state ENV=dev LAYER=40-platform CLUSTER=dev-shared TF_ARGS=list DRY_RUN=1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"key=dev/us-east-1/40-platform/dev-shared.tfstate"* ]]
+  [[ "$output" == *"state list"* ]]
+}

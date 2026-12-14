@@ -1,5 +1,5 @@
 # demo-infra: single entry point for Terraform.
-# make <plan|apply|destroy> LAYER=<NN-name> [ENV=dev] [REGION=us-east-1] [CLUSTER=<name>] [DRY_RUN=1] [TF_ARGS=...]
+# make <plan|apply|destroy|state> LAYER=<NN-name> [ENV=dev] [REGION=us-east-1] [CLUSTER=<name>] [DRY_RUN=1] [TF_ARGS=...]
 # The AWS profile is passed only via AWS_PROFILE.
 
 SHARED_LAYERS   := 00-bootstrap 01-shared 05-dns
@@ -9,7 +9,7 @@ REGIONAL_LAYERS := 10-network 30-data 50-edge
 REGION ?= us-east-1
 RUN := $(if $(DRY_RUN),@echo ,)
 
-ifneq ($(filter plan apply destroy,$(MAKECMDGOALS)),)
+ifneq ($(filter plan apply destroy state,$(MAKECMDGOALS)),)
 
 ifeq ($(LAYER),)
 $(error LAYER= is required)
@@ -68,7 +68,7 @@ TF           := TF_DATA_DIR=$(TF_DATA_DIR) terraform -chdir=$(STACK_DIR)
 
 endif
 
-.PHONY: plan apply destroy fmt validate lint test
+.PHONY: plan apply destroy state fmt validate lint test
 
 plan:
 	$(RUN) $(TF) init $(INIT_ARGS)
@@ -81,6 +81,11 @@ apply:
 destroy:
 	$(RUN) $(TF) init $(INIT_ARGS)
 	$(RUN) $(TF) destroy -input=false $(VAR_ARGS) $(TF_ARGS)
+
+# make state ... TF_ARGS="list" | TF_ARGS="rm <address>..."
+state:
+	$(RUN) $(TF) init $(INIT_ARGS)
+	$(RUN) $(TF) state $(TF_ARGS)
 
 fmt:
 	terraform fmt -recursive

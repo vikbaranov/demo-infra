@@ -1,0 +1,9 @@
+# GitHub-hosted runners reach the public EKS endpoint. Access entries control the access.
+AWS-0040
+AWS-0041
+# EKS nodes need outbound internet through NAT (images, AWS APIs).
+AWS-0104
+# The frontend bucket holds public static files served by CloudFront; SSE-S3 is enough.
+AWS-0132
+# The distribution has no WAF.
+AWS-0011

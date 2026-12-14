@@ -3,7 +3,7 @@
 The `Makefile` is the only entry point for Terraform in this repository.
 
 ```sh
-make <plan|apply|destroy> LAYER=<layer> [ENV=<env>] [REGION=<region>] [CLUSTER=<cluster>] [DRY_RUN=1] [TF_ARGS=<args>]
+make <plan|apply|destroy|state> LAYER=<layer> [ENV=<env>] [REGION=<region>] [CLUSTER=<cluster>] [DRY_RUN=1] [TF_ARGS=<args>]
 make <fmt|validate|lint|test>
 ```
 
@@ -14,6 +14,7 @@ make <fmt|validate|lint|test>
 | `plan` | `terraform init`, then `terraform plan -input=false <var args> -out=.terraform-data/<state path>/plan.tfplan` |
 | `apply` | `terraform init`, then `terraform apply -input=false <var args> $(TF_ARGS)` |
 | `destroy` | `terraform init`, then `terraform destroy -input=false <var args> $(TF_ARGS)` |
+| `state` | `terraform init`, then `terraform state $(TF_ARGS)` |
 | `fmt` | `terraform fmt -recursive` |
 | `validate` | `terraform fmt -check -recursive`, then `init -backend=false` and `validate` in each `stacks/*/` |
 | `lint` | `tflint --init`, then `tflint --recursive` with `.tflint.hcl` |
@@ -26,12 +27,12 @@ make <fmt|validate|lint|test>
 
 | Variable | Default | Required | Purpose |
 |---|---|---|---|
-| `LAYER` | — | For `plan`, `apply`, `destroy` | Layer directory in `stacks/`, for example `10-network`. |
+| `LAYER` | — | For `plan`, `apply`, `destroy`, `state` | Layer directory in `stacks/`, for example `10-network`. |
 | `ENV` | — | For environment and cluster layers | Environment directory in `envs/`. `ENV=shared` is not allowed. Not used by shared layers. |
 | `REGION` | `us-east-1` | No | Region directory in `envs/<env>/` and part of the state key. Not used by shared layers. |
 | `CLUSTER` | — | For cluster layers only | Cluster name. Selects `clusters/<cluster>.tfvars` and the state key. Not allowed for other layers. |
 | `DRY_RUN` | — | No | If set, `make` prints the Terraform commands and does not run them. |
-| `TF_ARGS` | — | No | Extra arguments for `apply` and `destroy`, for example `-auto-approve` or `-target=<address>`. |
+| `TF_ARGS` | — | No | Extra arguments for `apply` and `destroy`, for example `-auto-approve` or `-target=<address>`. For `state`, the subcommand and its arguments, for example `list`. |
 
 AWS credentials come only from the environment, for example `AWS_PROFILE=<profile>`.
 
@@ -98,4 +99,5 @@ make apply LAYER=10-network ENV=dev
 make apply LAYER=20-eks ENV=dev CLUSTER=dev-shared
 make apply LAYER=40-platform ENV=dev CLUSTER=dev-shared TF_ARGS=-auto-approve
 make plan LAYER=50-edge ENV=dev DRY_RUN=1
+make state LAYER=40-platform ENV=dev CLUSTER=dev-shared TF_ARGS=list
 ```

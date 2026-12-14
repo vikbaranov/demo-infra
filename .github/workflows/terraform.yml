@@ -1,0 +1,202 @@
+name: terraform
+
+# Pull request: checks and a plan of the changed environments, posted as PR comments.
+# Push to main: apply, layer by layer. Schedule: plan everything and fail on drift.
+# 40-platform is applied by hand: CI has no access to the cluster API.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - envs/**
+      - stacks/**
+      - .github/**
+  schedule:
+    - cron: "0 4 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'push' && 'terraform-apply' || format('terraform-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  COMMAND: ${{ github.event_name == 'push' && 'apply' || 'plan' }}
+  APPLY: ${{ github.event_name == 'push' }}
+  LOCK: ${{ github.event_name == 'push' && 'true' || 'false' }}
+  ROLE_ARN: ${{ github.event_name == 'push' && vars.TERRAFORM_APPLY_ROLE_ARN || vars.TERRAFORM_PLAN_ROLE_ARN }}
+
+jobs:
+  checks:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      TRIVY_VERSION: 0.76.2
+      TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/terraform
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+      - name: Install trivy
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLo trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum -c -
+          tar -xzf trivy.tar.gz trivy
+          echo "$RUNNER_TEMP" >>"$GITHUB_PATH"
+      - run: make validate
+      - run: make lint
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: trivy config --exit-code 1 --severity HIGH,CRITICAL --skip-version-check --skip-dirs .terraform-data .
+
+  changes:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      shared: ${{ steps.filter.outputs.shared }}
+      dev: ${{ steps.filter.outputs.dev }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            shared:
+              - stacks/0[0-5]-*/**
+              - envs/shared/**
+              - .github/**
+            dev:
+              - stacks/10-network/**
+              - stacks/20-eks/**
+              - stacks/30-data/**
+              - stacks/50-edge/**
+              - envs/dev/**
+              - .github/**
+
+  shared:
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.changes.outputs.shared == 'true') }}
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'push' && 'shared' || '' }}
+    permissions: &tf-permissions
+      actions: read
+      checks: write
+      contents: read
+      id-token: write
+      pull-requests: write
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &setup
+        uses: ./.github/actions/terraform
+        with:
+          role-arn: ${{ env.ROLE_ARN }}
+      - id: bootstrap
+        uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
+        with:
+          working-directory: stacks/00-bootstrap
+          arg-backend-config: ../../envs/shared/backend.hcl,key=shared/00-bootstrap.tfstate
+          arg-var-file: ../../envs/shared/shared.tfvars,../../envs/shared/bootstrap.tfvars
+          arg-var: layer=00-bootstrap
+          command: ${{ env.COMMAND }}
+          arg-auto-approve: ${{ env.APPLY }}
+          arg-lock: ${{ env.LOCK }}
+          upload-plan: false
+      - id: shared
+        uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
+        with:
+          working-directory: stacks/01-shared
+          arg-backend-config: ../../envs/shared/backend.hcl,key=shared/01-shared.tfstate
+          arg-var-file: ../../envs/shared/shared.tfvars
+          arg-var: layer=01-shared
+          command: ${{ env.COMMAND }}
+          arg-auto-approve: ${{ env.APPLY }}
+          arg-lock: ${{ env.LOCK }}
+          upload-plan: false
+      - id: dns
+        uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        with:
+          working-directory: stacks/05-dns
+          arg-backend-config: ../../envs/shared/backend.hcl,key=shared/05-dns.tfstate
+          arg-var-file: ../../envs/shared/shared.tfvars,../../envs/shared/dns.tfvars
+          arg-var: layer=05-dns
+          command: ${{ env.COMMAND }}
+          arg-auto-approve: ${{ env.APPLY }}
+          arg-lock: ${{ env.LOCK }}
+          upload-plan: false
+      - &drift
+        name: Fail on drift
+        if: github.event_name == 'schedule' && contains(join(steps.*.outputs.exitcode), '2')
+        run: |
+          echo "::error::Drift detected, see the job summary"
+          exit 1
+
+  dev:
+    needs: [changes, shared]
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.shared.result != 'failure') && (github.event_name == 'schedule' || needs.changes.outputs.dev == 'true') }}
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'push' && 'dev' || '' }}
+    permissions: *tf-permissions
+    steps:
+      - *checkout
+      - *setup
+      - id: network
+        uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
+        with:
+          working-directory: stacks/10-network
+          arg-backend-config: ../../envs/dev/backend.hcl,key=dev/us-east-1/10-network.tfstate
+          arg-var-file: ../../envs/dev/us-east-1/env.tfvars,../../envs/dev/us-east-1/network.tfvars
+          arg-var: layer=10-network
+          command: ${{ env.COMMAND }}
+          arg-auto-approve: ${{ env.APPLY }}
+          arg-lock: ${{ env.LOCK }}
+          upload-plan: false
+      - id: eks
+        uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
+        with:
+          working-directory: stacks/20-eks
+          arg-backend-config: ../../envs/dev/backend.hcl,key=dev/us-east-1/20-eks/dev-shared.tfstate
+          arg-var-file: ../../envs/dev/us-east-1/env.tfvars,../../envs/dev/us-east-1/clusters/dev-shared.tfvars
+          arg-var: layer=20-eks
+          command: ${{ env.COMMAND }}
+          arg-auto-approve: ${{ env.APPLY }}
+          arg-lock: ${{ env.LOCK }}
+          upload-plan: false
+      - id: data
+        uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
+        with:
+          working-directory: stacks/30-data
+          arg-backend-config: ../../envs/dev/backend.hcl,key=dev/us-east-1/30-data.tfstate
+          arg-var-file: ../../envs/dev/us-east-1/env.tfvars,../../envs/dev/us-east-1/data.tfvars
+          arg-var: layer=30-data
+          command: ${{ env.COMMAND }}
+          arg-auto-approve: ${{ env.APPLY }}
+          arg-lock: ${{ env.LOCK }}
+          upload-plan: false
+      - id: edge
+        uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
+        with:
+          working-directory: stacks/50-edge
+          arg-backend-config: ../../envs/dev/backend.hcl,key=dev/us-east-1/50-edge.tfstate
+          arg-var-file: ../../envs/dev/us-east-1/env.tfvars,../../envs/dev/us-east-1/edge.tfvars
+          arg-var: layer=50-edge
+          command: ${{ env.COMMAND }}
+          arg-auto-approve: ${{ env.APPLY }}
+          arg-lock: ${{ env.LOCK }}
+          upload-plan: false
+      - *drift

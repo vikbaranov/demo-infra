@@ -11,7 +11,7 @@ This guide adds an EKS cluster to an environment that already exists. The new cl
 
 1. Copy an existing cluster file to `envs/<env>/<region>/clusters/<name>.tfvars`. For example, copy `envs/dev/us-east-1/clusters/dev-shared.tfvars`.
 2. In the new file, set `cluster_name` to `<name>`. The file name and `cluster_name` must be equal.
-3. Set `cluster_admin_arns` and `admin_cidrs`. Include your IAM identity and your public IP address. `40-platform` needs both.
+3. Set `cluster_admin_arns`. Include your IAM identity.
 4. If you change `kubernetes_version`, print the add-on versions and copy them to `addon_versions`:
 
    ```sh
@@ -40,6 +40,7 @@ This guide adds an EKS cluster to an environment that already exists. The new cl
     ```
 
 11. Make sure that the database security group `<env>-postgres-*` has an inbound rule `PostgreSQL from nodes of <name>`.
+12. In `.github/workflows/terraform.yml`, copy the step `eks` of the job `<env>` and change the cluster name in `key` and in the var file. Otherwise CI does not plan or apply `20-eks` of the new cluster.
 
 ## Why `30-data` must be applied again
 
