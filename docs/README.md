@@ -9,6 +9,7 @@ Terraform code for the AWS infrastructure of the RealWorld demo: EKS, RDS and Cl
 - [Add a cluster](how-to/add-cluster.md): add an EKS cluster to an environment.
 - [Remove a cluster](how-to/remove-cluster.md): remove one EKS cluster and keep the environment.
 - [Add a database](how-to/add-database.md): add a PostgreSQL instance to an environment.
+- [Create an application secret](how-to/create-app-secret.md): create, change or delete a secret that an application reads.
 - [Change an SSM parameter](how-to/change-ssm-parameter.md): add, rename or remove a parameter, and add a reader.
 - [Tear down an environment](how-to/teardown.md): destroy an environment and, as an option, the `account` stacks.
 - [Run the checks](how-to/run-checks.md): run the format, validation, lint, test and scan commands.

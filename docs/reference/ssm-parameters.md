@@ -81,7 +81,7 @@ RDS manages the master user and the password in a Secrets Manager secret. The pa
 
 The parameter group of each instance sets `rds.force_ssl = 1`. An application must connect with TLS.
 
-`env/2-data` also creates the Secrets Manager secret `apps/<env>/backend` with the JSON key `jwt_key`. Set the value by hand after you apply `env/2-data`. No parameter contains it.
+Terraform does not create the secrets of the applications. The owner of an application creates them with the name `apps/<env>/<application>`. No parameter contains them. See [Create an application secret](../how-to/create-app-secret.md).
 
 ### `env/2-edge`
 

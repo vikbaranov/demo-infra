@@ -81,6 +81,7 @@ Do this section only if no environment remains.
 
 ## After the teardown
 
-- The secrets of `account/1-shared` and the secrets `apps/<env>/*` of `env/2-data` stay recoverable for 7 days. During this time, you cannot create a secret with the same name.
+- The secrets of `account/1-shared` stay recoverable for 7 days. During this time, you cannot create a secret with the same name.
+- The application secrets `apps/<env>/*` are not in the Terraform state. Delete them by hand. See [Create an application secret](create-app-secret.md#delete-a-secret).
 - The cosign KMS key stays in the state `PendingDeletion` for 30 days.
 - For the resources that stay after each cluster, see [After the removal](remove-cluster.md#after-the-removal).

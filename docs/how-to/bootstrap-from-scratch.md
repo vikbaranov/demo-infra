@@ -12,7 +12,7 @@ The code expects these items. Terraform does not create them.
 | AWS credentials in the environment, for example `AWS_PROFILE=<profile>` | All stacks | No `profile` or `assume_role` in the code. `tests/makefile.bats` checks this. |
 | Terraform 1.11 or later | All stacks | `versions.tf` |
 | AWS CLI | `cluster/4-gitops` | `aws eks get-token` in `stacks/cluster/4-gitops/providers.tf` |
-| Secret values in Secrets Manager | `cluster/4-gitops` and the GitOps repository | `stacks/account/1-shared/secrets.tf`, `stacks/env/2-data/secrets.tf` |
+| Secret values in Secrets Manager | `cluster/4-gitops` and the GitOps repository | `stacks/account/1-shared/secrets.tf`. For the application secrets, see step 7. |
 
 The environment needs no DNS zone, no DNS token and no Ingress.
 
@@ -83,7 +83,7 @@ The environment needs no DNS zone, no DNS token and no Ingress.
 3. Do steps 1 and 2 for each secret in the table.
 4. Delete the local files.
 
-The application secret `apps/dev/backend` belongs to the environment. You set it in step 7.
+Terraform does not create the secrets of the applications. You create the secret of the backend in step 7.
 
 ### 5. Apply `env/1-network`
 
@@ -125,15 +125,15 @@ These stacks have the same level. They do not read each other. You can apply the
 
 7. Make sure that the parameters exist under `/infra/dev/us-east-1/data/`, `/infra/dev/us-east-1/edge/` and `/infra/dev/us-east-1/eks/dev-shared/`.
 
-### 7. Set the application secret
+### 7. Create the application secret
 
-`env/2-data` creates the secret `apps/dev/backend` with no value. Set it by hand as a JSON object with the key `jwt_key`:
+The backend reads the secret `apps/dev/backend`. It is a JSON object with the key `jwt_key`. See [Create an application secret](create-app-secret.md).
 
 1. Write the JSON object to a local file. Do not commit this file.
-2. Set the value:
+2. Create the secret:
 
    ```sh
-   aws secretsmanager put-secret-value --secret-id apps/dev/backend --secret-string file://<file>
+   aws secretsmanager create-secret --region us-east-1 --name apps/dev/backend --secret-string file://<file>
    ```
 
 3. Delete the local file.
