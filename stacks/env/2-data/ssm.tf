@@ -1,13 +1,15 @@
 locals {
   ssm_prefix = "/infra/${var.env}/${var.region}/data"
 
-  ssm_values = {
-    db_address           = module.db.db_instance_address
-    db_port              = tostring(module.db.db_instance_port)
-    db_name              = var.db_name
-    db_master_secret_arn = module.db.db_instance_master_user_secret_arn
-    db_security_group_id = aws_security_group.postgres.id
-  }
+  ssm_values = merge([
+    for k, v in var.databases : {
+      "${k}/db_address"           = module.db[k].db_instance_address
+      "${k}/db_port"              = tostring(module.db[k].db_instance_port)
+      "${k}/db_name"              = v.db_name
+      "${k}/db_master_secret_arn" = module.db[k].db_instance_master_user_secret_arn
+      "${k}/db_security_group_id" = aws_security_group.postgres[k].id
+    }
+  ]...)
 }
 
 resource "aws_ssm_parameter" "data" {

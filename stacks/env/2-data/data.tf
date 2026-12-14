@@ -6,8 +6,3 @@ data "aws_ssm_parameter" "vpc_id" {
 data "aws_ssm_parameter" "database_subnet_ids" {
   name = "/infra/${var.env}/${var.region}/network/database_subnet_ids"
 }
-
-data "aws_ssm_parameters_by_path" "eks" {
-  path      = "/infra/${var.env}/${var.region}/eks/"
-  recursive = true
-}

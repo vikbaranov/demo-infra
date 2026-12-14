@@ -1,11 +1,4 @@
 locals {
-  # Node security group of every cluster that exported one, keyed by cluster name.
-  node_security_group_ids = {
-    for i, name in nonsensitive(data.aws_ssm_parameters_by_path.eks.names) :
-    split("/", name)[5] => nonsensitive(data.aws_ssm_parameters_by_path.eks.values)[i]
-    if endswith(name, "/node_security_group_id")
-  }
-
   # Instance-level module arguments, grouped so the tests can read them.
   db = {
     manage_master_user_password = true
@@ -13,19 +6,23 @@ locals {
     publicly_accessible         = false
 
     enabled_cloudwatch_logs_exports        = ["postgresql", "upgrade"]
-    cloudwatch_log_group_retention_in_days = var.log_retention_days
-    backup_retention_period                = var.backup_retention_days
+    cloudwatch_log_group_retention_in_days = { for k, v in var.databases : k => v.log_retention_days }
+    backup_retention_period                = { for k, v in var.databases : k => v.backup_retention_days }
   }
 
   parameters = {
-    "rds.force_ssl"            = "1"
-    log_min_duration_statement = tostring(var.log_min_duration_statement)
+    for k, v in var.databases : k => {
+      "rds.force_ssl"            = "1"
+      log_min_duration_statement = tostring(v.log_min_duration_statement)
+    }
   }
 }
 
 resource "aws_security_group" "postgres" {
-  name_prefix = "${var.env}-postgres-"
-  description = "PostgreSQL access from EKS nodes"
+  for_each = var.databases
+
+  name_prefix = "${var.env}-${each.key}-"
+  description = "PostgreSQL access from the clusters of the environment"
   vpc_id      = data.aws_ssm_parameter.vpc_id.insecure_value
   egress      = []
 
@@ -34,23 +31,14 @@ resource "aws_security_group" "postgres" {
   }
 }
 
-resource "aws_vpc_security_group_ingress_rule" "postgres" {
-  for_each = local.node_security_group_ids
-
-  security_group_id            = aws_security_group.postgres.id
-  description                  = "PostgreSQL from nodes of ${each.key}"
-  referenced_security_group_id = each.value
-  ip_protocol                  = "tcp"
-  from_port                    = 5432
-  to_port                      = 5432
-}
-
 resource "aws_db_parameter_group" "postgres" {
-  name_prefix = "${var.env}-postgres-"
-  family      = "postgres${var.postgres_version}"
+  for_each = var.databases
+
+  name_prefix = "${var.env}-${each.key}-"
+  family      = "postgres${each.value.postgres_version}"
 
   dynamic "parameter" {
-    for_each = local.parameters
+    for_each = local.parameters[each.key]
 
     content {
       name  = parameter.key
@@ -67,16 +55,18 @@ module "db" {
   source  = "terraform-aws-modules/rds/aws"
   version = "7.2.2"
 
-  identifier = "${var.env}-postgres"
+  for_each = var.databases
+
+  identifier = "${var.env}-${each.key}"
 
   engine            = "postgres"
-  engine_version    = var.postgres_version
-  instance_class    = var.instance_class
+  engine_version    = each.value.postgres_version
+  instance_class    = each.value.instance_class
   storage_type      = "gp3"
-  allocated_storage = var.allocated_storage
-  multi_az          = var.multi_az
+  allocated_storage = each.value.allocated_storage
+  multi_az          = each.value.multi_az
 
-  db_name = var.db_name
+  db_name = each.value.db_name
   port    = 5432
 
   username                    = "realworld_admin"
@@ -86,16 +76,16 @@ module "db" {
 
   create_db_subnet_group = true
   subnet_ids             = jsondecode(data.aws_ssm_parameter.database_subnet_ids.insecure_value)
-  vpc_security_group_ids = [aws_security_group.postgres.id]
+  vpc_security_group_ids = [aws_security_group.postgres[each.key].id]
 
   create_db_parameter_group = false
-  parameter_group_name      = aws_db_parameter_group.postgres.name
+  parameter_group_name      = aws_db_parameter_group.postgres[each.key].name
 
   enabled_cloudwatch_logs_exports        = local.db.enabled_cloudwatch_logs_exports
   create_cloudwatch_log_group            = true
-  cloudwatch_log_group_retention_in_days = local.db.cloudwatch_log_group_retention_in_days
+  cloudwatch_log_group_retention_in_days = local.db.cloudwatch_log_group_retention_in_days[each.key]
 
-  backup_retention_period = local.db.backup_retention_period
-  deletion_protection     = var.deletion_protection
-  skip_final_snapshot     = var.skip_final_snapshot
+  backup_retention_period = local.db.backup_retention_period[each.key]
+  deletion_protection     = each.value.deletion_protection
+  skip_final_snapshot     = each.value.skip_final_snapshot
 }
