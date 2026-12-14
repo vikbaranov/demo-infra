@@ -1,0 +1,1 @@
+# Fixture stack without reads.

@@ -1,7 +1,7 @@
 name: terraform
 
 # Pull request: checks and a plan of the changed environments, posted as PR comments.
-# Push to main: apply, layer by layer. Schedule: plan everything and fail on drift.
+# Push to main: apply, level by level; the stacks of one level run in parallel. Schedule: plan everything and fail on drift.
 on:
   pull_request:
   push:
@@ -60,7 +60,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      shared: ${{ steps.filter.outputs.shared }}
+      account: ${{ steps.filter.outputs.account }}
       dev: ${{ steps.filter.outputs.dev }}
       dev-clusters: ${{ steps.clusters.outputs.dev }}
     steps:
@@ -72,17 +72,13 @@ jobs:
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
-            shared:
-              - stacks/0[0-5]-*/**
+            account:
+              - stacks/account/**
               - envs/shared/**
               - .github/**
             dev:
-              - stacks/10-network/**
-              - stacks/20-eks/**
-              - stacks/30-data/**
-              - stacks/40-platform/**
-              - stacks/45-gitops/**
-              - stacks/50-edge/**
+              - stacks/env/**
+              - stacks/cluster/**
               - envs/dev/**
               - .github/**
       # One matrix job for each cluster file.
@@ -91,9 +87,9 @@ jobs:
           clusters=$(find envs/dev/us-east-1/clusters -name '*.tfvars' -exec basename {} .tfvars \; | sort | jq --raw-input . | jq --slurp --compact-output .)
           echo "dev=$clusters" >>"$GITHUB_OUTPUT"
 
-  shared:
+  account:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.changes.outputs.shared == 'true') }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.changes.outputs.account == 'true') }}
     runs-on: ubuntu-latest
     environment: ${{ github.event_name == 'push' && 'shared' || '' }}
     permissions: &tf-permissions
@@ -114,10 +110,10 @@ jobs:
       - id: bootstrap
         uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
         with:
-          working-directory: stacks/00-bootstrap
-          arg-backend-config: ../../envs/shared/backend.hcl,key=shared/00-bootstrap.tfstate
-          arg-var-file: ../../envs/shared/shared.tfvars,../../envs/shared/bootstrap.tfvars
-          arg-var: layer=00-bootstrap
+          working-directory: stacks/account/0-bootstrap
+          arg-backend-config: ../../../envs/shared/backend.hcl,key=shared/bootstrap.tfstate
+          arg-var-file: ../../../envs/shared/shared.tfvars,../../../envs/shared/bootstrap.tfvars
+          arg-var: stack=account/0-bootstrap
           command: ${{ env.COMMAND }}
           arg-auto-approve: ${{ env.APPLY }}
           arg-lock: ${{ env.LOCK }}
@@ -125,23 +121,10 @@ jobs:
       - id: shared
         uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
         with:
-          working-directory: stacks/01-shared
-          arg-backend-config: ../../envs/shared/backend.hcl,key=shared/01-shared.tfstate
-          arg-var-file: ../../envs/shared/shared.tfvars
-          arg-var: layer=01-shared
-          command: ${{ env.COMMAND }}
-          arg-auto-approve: ${{ env.APPLY }}
-          arg-lock: ${{ env.LOCK }}
-          upload-plan: false
-      - id: dns
-        uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        with:
-          working-directory: stacks/05-dns
-          arg-backend-config: ../../envs/shared/backend.hcl,key=shared/05-dns.tfstate
-          arg-var-file: ../../envs/shared/shared.tfvars,../../envs/shared/dns.tfvars
-          arg-var: layer=05-dns
+          working-directory: stacks/account/1-shared
+          arg-backend-config: ../../../envs/shared/backend.hcl,key=shared/shared.tfstate
+          arg-var-file: ../../../envs/shared/shared.tfvars
+          arg-var: stack=account/1-shared
           command: ${{ env.COMMAND }}
           arg-auto-approve: ${{ env.APPLY }}
           arg-lock: ${{ env.LOCK }}
@@ -153,10 +136,10 @@ jobs:
           echo "::error::Drift detected, see the job summary"
           exit 1
 
-  dev:
+  network:
     name: dev (network)
-    needs: [changes, shared]
-    if: ${{ !cancelled() && (github.event_name != 'push' || needs.shared.result != 'failure') && (github.event_name == 'schedule' || needs.changes.outputs.dev == 'true') }}
+    needs: [changes, account]
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.account.result != 'failure') && (github.event_name == 'schedule' || needs.changes.outputs.dev == 'true') }}
     runs-on: ubuntu-latest
     environment: ${{ github.event_name == 'push' && 'dev' || '' }}
     permissions: *tf-permissions
@@ -166,20 +149,66 @@ jobs:
       - id: network
         uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
         with:
-          working-directory: stacks/10-network
-          arg-backend-config: ../../envs/dev/backend.hcl,key=dev/us-east-1/10-network.tfstate
-          arg-var-file: ../../envs/dev/us-east-1/env.tfvars,../../envs/dev/us-east-1/network.tfvars
-          arg-var: layer=10-network
+          working-directory: stacks/env/1-network
+          arg-backend-config: ../../../envs/dev/backend.hcl,key=dev/us-east-1/network.tfstate
+          arg-var-file: ../../../envs/dev/us-east-1/env.tfvars,../../../envs/dev/us-east-1/network.tfvars
+          arg-var: stack=env/1-network
           command: ${{ env.COMMAND }}
           arg-auto-approve: ${{ env.APPLY }}
           arg-lock: ${{ env.LOCK }}
           upload-plan: false
       - *drift
 
-  dev-cluster:
-    name: dev (${{ matrix.cluster }})
-    needs: [changes, dev]
-    if: ${{ !cancelled() && needs.dev.result == 'success' }}
+  data:
+    name: dev (data)
+    needs: [network]
+    if: ${{ !cancelled() && needs.network.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'push' && 'dev' || '' }}
+    permissions: *tf-permissions
+    steps:
+      - *checkout
+      - *setup
+      - id: data
+        uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
+        with:
+          working-directory: stacks/env/2-data
+          arg-backend-config: ../../../envs/dev/backend.hcl,key=dev/us-east-1/data.tfstate
+          arg-var-file: ../../../envs/dev/us-east-1/env.tfvars,../../../envs/dev/us-east-1/data.tfvars
+          arg-var: stack=env/2-data
+          command: ${{ env.COMMAND }}
+          arg-auto-approve: ${{ env.APPLY }}
+          arg-lock: ${{ env.LOCK }}
+          upload-plan: false
+      - *drift
+
+  edge:
+    name: dev (edge)
+    needs: [network]
+    if: ${{ !cancelled() && needs.network.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'push' && 'dev' || '' }}
+    permissions: *tf-permissions
+    steps:
+      - *checkout
+      - *setup
+      - id: edge
+        uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
+        with:
+          working-directory: stacks/env/2-edge
+          arg-backend-config: ../../../envs/dev/backend.hcl,key=dev/us-east-1/edge.tfstate
+          arg-var-file: ../../../envs/dev/us-east-1/env.tfvars,../../../envs/dev/us-east-1/edge.tfvars
+          arg-var: stack=env/2-edge
+          command: ${{ env.COMMAND }}
+          arg-auto-approve: ${{ env.APPLY }}
+          arg-lock: ${{ env.LOCK }}
+          upload-plan: false
+      - *drift
+
+  eks:
+    name: dev (eks ${{ matrix.cluster }})
+    needs: [changes, network]
+    if: ${{ !cancelled() && needs.network.result == 'success' }}
     runs-on: ubuntu-latest
     environment: ${{ github.event_name == 'push' && 'dev' || '' }}
     permissions: *tf-permissions
@@ -193,15 +222,31 @@ jobs:
       - id: eks
         uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
         with:
-          working-directory: stacks/20-eks
-          arg-backend-config: ../../envs/dev/backend.hcl,key=dev/us-east-1/20-eks/${{ matrix.cluster }}.tfstate
-          arg-var-file: ../../envs/dev/us-east-1/env.tfvars,../../envs/dev/us-east-1/clusters/${{ matrix.cluster }}.tfvars
-          arg-var: layer=20-eks
+          working-directory: stacks/cluster/2-eks
+          arg-backend-config: ../../../envs/dev/backend.hcl,key=dev/us-east-1/eks/${{ matrix.cluster }}.tfstate
+          arg-var-file: ../../../envs/dev/us-east-1/env.tfvars,../../../envs/dev/us-east-1/clusters/${{ matrix.cluster }}.tfvars
+          arg-var: stack=cluster/2-eks
           command: ${{ env.COMMAND }}
           arg-auto-approve: ${{ env.APPLY }}
           arg-lock: ${{ env.LOCK }}
           upload-plan: false
-      # The plans of 40-platform and 45-gitops need the cluster. A new cluster has no cluster before the apply of 20-eks.
+      - *drift
+
+  cluster:
+    name: dev (${{ matrix.cluster }})
+    needs: [changes, data, edge, eks]
+    if: ${{ !cancelled() && needs.data.result == 'success' && needs.edge.result == 'success' && needs.eks.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'push' && 'dev' || '' }}
+    permissions: *tf-permissions
+    strategy:
+      fail-fast: false
+      matrix:
+        cluster: ${{ fromJSON(needs.changes.outputs.dev-clusters) }}
+    steps:
+      - *checkout
+      - *setup
+      # The plans of platform and gitops need the cluster. A new cluster has no cluster before the apply of eks.
       - id: exists
         env:
           CLUSTER: ${{ matrix.cluster }}
@@ -210,7 +255,7 @@ jobs:
             echo "cluster=true" >>"$GITHUB_OUTPUT"
           elif grep -q ParameterNotFound <<<"$out"; then
             echo "cluster=false" >>"$GITHUB_OUTPUT"
-            echo "::notice::Cluster $CLUSTER does not exist. CI plans 40-platform and 45-gitops after the apply of 20-eks."
+            echo "::notice::Cluster $CLUSTER does not exist. CI plans platform and gitops after the apply of eks."
           else
             echo "$out"
             exit 1
@@ -219,10 +264,10 @@ jobs:
         if: steps.exists.outputs.cluster == 'true'
         uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
         with:
-          working-directory: stacks/40-platform
-          arg-backend-config: ../../envs/dev/backend.hcl,key=dev/us-east-1/40-platform/${{ matrix.cluster }}.tfstate
-          arg-var-file: ../../envs/dev/us-east-1/env.tfvars,../../envs/dev/us-east-1/clusters/${{ matrix.cluster }}.tfvars
-          arg-var: layer=40-platform
+          working-directory: stacks/cluster/3-platform
+          arg-backend-config: ../../../envs/dev/backend.hcl,key=dev/us-east-1/platform/${{ matrix.cluster }}.tfstate
+          arg-var-file: ../../../envs/dev/us-east-1/env.tfvars,../../../envs/dev/us-east-1/clusters/${{ matrix.cluster }}.tfvars
+          arg-var: stack=cluster/3-platform
           command: ${{ env.COMMAND }}
           arg-auto-approve: ${{ env.APPLY }}
           arg-lock: ${{ env.LOCK }}
@@ -231,44 +276,10 @@ jobs:
         if: steps.exists.outputs.cluster == 'true'
         uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
         with:
-          working-directory: stacks/45-gitops
-          arg-backend-config: ../../envs/dev/backend.hcl,key=dev/us-east-1/45-gitops/${{ matrix.cluster }}.tfstate
-          arg-var-file: ../../envs/dev/us-east-1/env.tfvars,../../envs/dev/us-east-1/gitops.tfvars,../../envs/dev/us-east-1/clusters/${{ matrix.cluster }}.tfvars
-          arg-var: layer=45-gitops
-          command: ${{ env.COMMAND }}
-          arg-auto-approve: ${{ env.APPLY }}
-          arg-lock: ${{ env.LOCK }}
-          upload-plan: false
-      - *drift
-
-  dev-env:
-    name: dev (data, edge)
-    needs: [changes, dev-cluster]
-    if: ${{ !cancelled() && needs.dev-cluster.result == 'success' }}
-    runs-on: ubuntu-latest
-    environment: ${{ github.event_name == 'push' && 'dev' || '' }}
-    permissions: *tf-permissions
-    steps:
-      - *checkout
-      - *setup
-      - id: data
-        uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
-        with:
-          working-directory: stacks/30-data
-          arg-backend-config: ../../envs/dev/backend.hcl,key=dev/us-east-1/30-data.tfstate
-          arg-var-file: ../../envs/dev/us-east-1/env.tfvars,../../envs/dev/us-east-1/data.tfvars
-          arg-var: layer=30-data
-          command: ${{ env.COMMAND }}
-          arg-auto-approve: ${{ env.APPLY }}
-          arg-lock: ${{ env.LOCK }}
-          upload-plan: false
-      - id: edge
-        uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
-        with:
-          working-directory: stacks/50-edge
-          arg-backend-config: ../../envs/dev/backend.hcl,key=dev/us-east-1/50-edge.tfstate
-          arg-var-file: ../../envs/dev/us-east-1/env.tfvars,../../envs/dev/us-east-1/edge.tfvars
-          arg-var: layer=50-edge
+          working-directory: stacks/cluster/4-gitops
+          arg-backend-config: ../../../envs/dev/backend.hcl,key=dev/us-east-1/gitops/${{ matrix.cluster }}.tfstate
+          arg-var-file: ../../../envs/dev/us-east-1/env.tfvars,../../../envs/dev/us-east-1/gitops.tfvars,../../../envs/dev/us-east-1/clusters/${{ matrix.cluster }}.tfvars
+          arg-var: stack=cluster/4-gitops
           command: ${{ env.COMMAND }}
           arg-auto-approve: ${{ env.APPLY }}
           arg-lock: ${{ env.LOCK }}
