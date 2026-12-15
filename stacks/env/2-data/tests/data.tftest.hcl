@@ -76,6 +76,11 @@ run "parameter_group" {
   }
 
   assert {
+    condition     = one([for p in aws_db_parameter_group.postgres["realworld"].parameter : p.apply_method if p.name == "rds.force_ssl"]) == "pending-reboot"
+    error_message = "rds.force_ssl must use pending-reboot, as AWS reports it."
+  }
+
+  assert {
     condition     = one([for p in aws_db_parameter_group.postgres["realworld"].parameter : p.value if p.name == "log_min_duration_statement"]) == "500"
     error_message = "log_min_duration_statement must come from the variable."
   }
@@ -102,6 +107,11 @@ run "instance_settings" {
   assert {
     condition     = local.db.cloudwatch_log_group_retention_in_days["realworld"] == 7 && local.db.backup_retention_period["realworld"] == 7
     error_message = "Retention values must come from variables."
+  }
+
+  assert {
+    condition     = local.db.delete_automated_backups == false
+    error_message = "The automated backups must stay after the instance is deleted."
   }
 }
 

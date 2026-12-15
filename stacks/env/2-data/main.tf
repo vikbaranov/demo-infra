@@ -5,6 +5,9 @@ locals {
     storage_encrypted           = true
     publicly_accessible         = false
 
+    # RDS keeps the automated backups after the instance is deleted, until the retention period ends.
+    delete_automated_backups = false
+
     enabled_cloudwatch_logs_exports        = ["postgresql", "upgrade"]
     cloudwatch_log_group_retention_in_days = { for k, v in var.databases : k => v.log_retention_days }
     backup_retention_period                = { for k, v in var.databases : k => v.backup_retention_days }
@@ -12,8 +15,9 @@ locals {
 
   parameters = {
     for k, v in var.databases : k => {
-      "rds.force_ssl"            = "1"
-      log_min_duration_statement = tostring(v.log_min_duration_statement)
+      # AWS reports rds.force_ssl with the apply method pending-reboot. Another apply method causes a permanent diff.
+      "rds.force_ssl"            = { value = "1", apply_method = "pending-reboot" }
+      log_min_duration_statement = { value = tostring(v.log_min_duration_statement), apply_method = "immediate" }
     }
   }
 }
@@ -41,8 +45,9 @@ resource "aws_db_parameter_group" "postgres" {
     for_each = local.parameters[each.key]
 
     content {
-      name  = parameter.key
-      value = parameter.value
+      name         = parameter.key
+      value        = parameter.value.value
+      apply_method = parameter.value.apply_method
     }
   }
 
@@ -85,7 +90,8 @@ module "db" {
   create_cloudwatch_log_group            = true
   cloudwatch_log_group_retention_in_days = local.db.cloudwatch_log_group_retention_in_days[each.key]
 
-  backup_retention_period = local.db.backup_retention_period[each.key]
-  deletion_protection     = each.value.deletion_protection
-  skip_final_snapshot     = each.value.skip_final_snapshot
+  backup_retention_period  = local.db.backup_retention_period[each.key]
+  delete_automated_backups = local.db.delete_automated_backups
+  deletion_protection      = each.value.deletion_protection
+  skip_final_snapshot      = each.value.skip_final_snapshot
 }

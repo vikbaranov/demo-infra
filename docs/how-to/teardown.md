@@ -48,6 +48,8 @@ Do this section for each cluster of the environment.
    make destroy STACK=env/2-data ENV=<env>
    ```
 
+4. The automated backups stay until their retention period ends. To delete them earlier, use `aws rds delete-db-instance-automated-backup`.
+
 You can do section 2 and section 3 in any order. The stacks do not depend on each other.
 
 ### 4. Destroy `env/1-network`
