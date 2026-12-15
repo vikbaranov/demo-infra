@@ -64,7 +64,7 @@ Each entry of `databases` has these attributes:
 | `instance_class` | `string` | RDS instance class, for example `db.t4g.micro`. |
 | `multi_az` | `bool` | Runs a standby in a second availability zone. |
 | `allocated_storage` | `number` | gp3 storage in GiB. |
-| `backup_retention_days` | `number` | Retention of automated backups, in days. |
+| `backup_retention_days` | `number` | Retention of automated backups, in days. The automated backups stay after the instance is deleted, until this period ends. |
 | `deletion_protection` | `bool` | Protects the instance from deletion. |
 | `skip_final_snapshot` | `bool` | Skips the final snapshot on deletion. |
 | `log_min_duration_statement` | `number` | PostgreSQL logs statements that take longer than this number of milliseconds. |
