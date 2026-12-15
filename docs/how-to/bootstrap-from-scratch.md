@@ -62,6 +62,7 @@ The environment needs no DNS zone, no DNS token and no Ingress.
 2. Make sure that the ECR repositories `backend`, `migrations` and `charts/app` exist.
 3. Make sure that the KMS alias `alias/cosign` exists.
 4. Make sure that the role `ecr-push` has the policy `ecr-push` and that the role `terraform-plan` has the policy `argocd-github-app`.
+5. Make sure that the service-linked role `AWSServiceRoleForEC2Spot` exists.
 
 ### 4. Set the account secret values
 

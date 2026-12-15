@@ -1,6 +1,6 @@
 # IAM roles
 
-This page lists the IAM roles that the stacks create for CI and for the add-ons, and the EKS access entries. For the design, see [GitHub OIDC roles](../explanation/how-it-works.md#github-oidc-roles).
+This page lists the IAM roles that the stacks create for CI, for the add-ons and for AWS services, and the EKS access entries. For the design, see [GitHub OIDC roles](../explanation/how-it-works.md#github-oidc-roles).
 
 ## CI roles
 
@@ -56,6 +56,12 @@ The public API endpoint accepts all IP addresses. Only the principals with an ac
 | `grafana` | `monitoring` | `kube-prometheus-stack-grafana` | Read CloudWatch metrics and logs |
 
 `cluster/2-eks` creates the roles for Karpenter and the EBS CSI driver.
+
+## Service-linked roles
+
+| Role | Stack | Purpose |
+|---|---|---|
+| `AWSServiceRoleForEC2Spot` | `account/1-shared` | EC2 uses this role to launch spot instances for Karpenter. The Karpenter role has no permission to create it. |
 
 ## Limits of the `lbc` policy
 

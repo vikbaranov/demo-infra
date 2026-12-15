@@ -210,6 +210,11 @@ run "iam_permissions" {
     )
     error_message = "terraform-plan must read only the secret argocd/github-app."
   }
+
+  assert {
+    condition     = aws_iam_service_linked_role.spot.aws_service_name == "spot.amazonaws.com"
+    error_message = "The account must have the service-linked role for EC2 spot instances."
+  }
 }
 
 run "secret_containers" {

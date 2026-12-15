@@ -45,3 +45,7 @@ resource "aws_iam_role_policy" "plan_github_app" {
   role   = data.aws_ssm_parameter.terraform_plan_role_name.insecure_value
   policy = local.plan_github_app_policy
 }
+
+resource "aws_iam_service_linked_role" "spot" {
+  aws_service_name = "spot.amazonaws.com"
+}
