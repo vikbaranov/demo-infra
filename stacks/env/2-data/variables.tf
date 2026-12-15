@@ -58,3 +58,8 @@ variable "databases" {
     error_message = "instance_class must look like db.t4g.micro; replace the TODO placeholder."
   }
 }
+
+variable "aws_backup_retention_days" {
+  type        = number
+  description = "Retention of the daily AWS Backup recovery points of all databases, in days."
+}

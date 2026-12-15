@@ -54,6 +54,7 @@ Source: `<env>/data.tfvars`.
 | Variable | Type | Purpose |
 |---|---|---|
 | `databases` | `map(object)` | Databases by name. Each entry creates one RDS instance `<env>-<db>`, one security group and one parameter group. The key matches `^[a-z][a-z0-9-]*$`. |
+| `aws_backup_retention_days` | `number` | Retention of the daily AWS Backup recovery points of all databases, in days. |
 
 Each entry of `databases` has these attributes:
 

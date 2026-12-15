@@ -1,3 +1,5 @@
+aws_backup_retention_days = 35
+
 databases = {
   realworld = {
     db_name          = "realworld"

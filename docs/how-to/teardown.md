@@ -42,7 +42,8 @@ Do this section for each cluster of the environment.
 
 1. If `deletion_protection = true` for a database in `data.tfvars`, set it to `false`. Then apply `env/2-data`.
 2. If `skip_final_snapshot = false`, RDS creates a final snapshot. Delete it after the destroy if you do not need it.
-3. Destroy the stack:
+3. Delete the recovery points in the backup vault `<env>-data`. A vault with recovery points cannot be deleted.
+4. Destroy the stack:
 
    ```sh
    make destroy STACK=env/2-data ENV=<env>

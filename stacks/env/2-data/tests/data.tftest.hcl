@@ -1,6 +1,13 @@
 mock_provider "aws" {}
 
 override_data {
+  target = data.aws_partition.current
+  values = {
+    partition = "aws"
+  }
+}
+
+override_data {
   target = data.aws_ssm_parameter.vpc_id
   values = {
     insecure_value = "vpc-0123456789abcdef0"
@@ -18,6 +25,9 @@ variables {
   env    = "dev"
   region = "us-east-1"
   stack  = "env/2-data"
+
+  aws_backup_retention_days = 35
+
   databases = {
     realworld = {
       db_name                    = "realworld"
@@ -254,4 +264,21 @@ run "todo_db_name_rejected" {
   }
 
   expect_failures = [var.databases]
+}
+
+run "aws_backup" {
+  command = plan
+
+  assert {
+    condition = one([
+      for r in aws_backup_plan.this.rule : r
+      if r.schedule == "cron(0 3 * * ? *)" && r.lifecycle[0].delete_after == 35 && r.target_vault_name == "dev-data"
+    ]) != null
+    error_message = "The backup plan must run daily and keep the recovery points for aws_backup_retention_days."
+  }
+
+  assert {
+    condition     = length(aws_backup_selection.this.resources) == length(var.databases)
+    error_message = "The backup selection must contain each database."
+  }
 }
