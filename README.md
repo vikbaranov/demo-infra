@@ -128,13 +128,15 @@ Other guides:
 
 | Repository | Pull request | Merge to `main` or tag |
 |---|---|---|
-| `realworld-backend-go` | Lint, unit tests, API tests (Hurl against Docker Compose), image build and Trivy scan | Build and scan the images. Push them to ECR. Sign them with cosign and the KMS key. Commit the image digests to `demo-gitops`. |
+| `realworld-backend-go` | Lint, unit tests, API tests (Hurl against Docker Compose), image build and Trivy scan | Build and scan the images. Push them to ECR. Sign them with cosign and the KMS key. Commit the image digests to `demo-gitops`. Wait for the rollout result from Argo CD. |
 | `angular-realworld-example-app` | Lint, unit tests, end-to-end tests, build | Build. Upload the files to S3. Invalidate `index.html` in CloudFront. |
 | `demo-helm-charts` | `helm lint`, `kubeconform`, `helm unittest` | A tag `v*.*.*` pushes the chart to ECR as an OCI artifact. |
-| `demo-gitops` | Render all add-ons and applications, `kubeconform`, alert rule tests, diff of the rendered manifests | Argo CD syncs the change. |
+| `demo-gitops` | Render all add-ons and applications, `kubeconform`, alert rule tests, diff of the rendered manifests | Argo CD syncs the change. A successful rollout in `dev` opens a promotion pull request to `prod`. |
 | `demo-infra` | Format, validate, TFLint, Trivy, plan of each changed stack | Apply of each changed stack, in the order of the levels. A nightly job finds drift. |
 
 A backend release is a Git commit in `demo-gitops`. The release file holds the image digests and the chart version. To roll back, revert the commit.
+
+After the sync, Argo CD writes the commit status `deploy/<cluster>-<app>` on the GitOps commit. The backend release job waits for this status. The status `success` in `dev` starts the workflow `promote` in `demo-gitops`. It copies the release file of `dev` to `prod` and opens a pull request. A code owner approves and merges it. See [The delivery chain](https://github.com/vikbaranov/demo-gitops/blob/main/docs/explanation/how-it-works.md#the-delivery-chain).
 
 Argo CD runs the database migrations as a `Sync` hook before the new pods start.
 
@@ -193,6 +195,8 @@ To find the cause of an incident:
 | RDS is single-AZ in `dev`. One NAT gateway in `dev`. | An AZ failure stops the database or the outbound traffic. | Set `multi_az = true` and `single_nat_gateway = false`. Both are variables. |
 | No access logs for CloudFront and the ALB. No VPC flow logs. | The edge tier has no logs. | Send the access logs to S3 and enable the flow logs. |
 | CI does not run `terraform test`. | A change can break a test and pass CI. | Add `make test` to the job `checks`. |
+| The environment `prod` has no cluster. A promotion changes only the release file. | The promotion flow is not tested against a second cluster. | Create a cluster in `prod`. Argo CD then deploys the promoted release. |
+| The promotion gate is only the health of the rollout in `dev`. | A release that is healthy but has errors can go to `prod`. | Add smoke tests and a soak time before the promotion pull request opens. |
 | No performance tests in CI. | A slow release is found only in production. | Run k6 against the Docker Compose stack in CI with p95 thresholds. |
 | A service control policy denies the Pricing API. | Karpenter uses its built-in prices. | No fix is necessary for this node pool. |
 | Karpenter uses only spot capacity and two instance types. | Pods stay pending when spot capacity is not available. | Allow more instance types and on-demand capacity. |
