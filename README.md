@@ -96,7 +96,7 @@ For the details, see [Stack placement](docs/explanation/stack-placement.md) and 
 | Tiered architecture | Edge, application, data and platform tiers. See [Tiers](#tiers). |
 | Infrastructure as Code | Terraform for all AWS resources. Argo CD for all Kubernetes resources. Each stack has `terraform test` tests, and `make test` runs them. |
 | AWS managed services | EKS, RDS, S3, CloudFront, ALB, ECR, KMS, Secrets Manager, SSM, CloudWatch Logs, SQS, EventBridge. |
-| CI/CD automation | Each repository has a pull request pipeline and a release pipeline. See [Delivery flow](#delivery-flow). |
+| CI/CD automation | Each repository has a pull request pipeline and a release pipeline. A k6 test finds performance regressions of the backend. See [Delivery flow](#delivery-flow). |
 | Containerization | The backend and the database migrations are Docker images. They run in EKS from the Helm chart `app`. The frontend is a static site. See [Design decisions](#design-decisions). |
 | Backups | RDS makes a daily backup and keeps the transaction logs for 7 days. You can restore the database to any second in this period. The backups stay after the instance is deleted. |
 | Centralized logging | Fluent Bit sends the container logs to CloudWatch Logs. EKS sends the control plane logs, and RDS sends the PostgreSQL logs, to CloudWatch Logs. Grafana reads CloudWatch Logs. |
@@ -128,7 +128,7 @@ Other guides:
 
 | Repository | Pull request | Merge to `main` or tag |
 |---|---|---|
-| `realworld-backend-go` | Lint, unit tests, API tests (Hurl against Docker Compose), image build and Trivy scan | Build and scan the images. Push them to ECR. Sign them with cosign and the KMS key. Commit the image digests to `demo-gitops`. Wait for the rollout result from Argo CD. |
+| `realworld-backend-go` | Lint, unit tests, API tests (Hurl against Docker Compose), image build and Trivy scan. With the label `perf`: a k6 performance test against the base branch | Build and scan the images. Push them to ECR. Sign them with cosign and the KMS key. Commit the image digests to `demo-gitops`. Wait for the rollout result from Argo CD. |
 | `angular-realworld-example-app` | Lint, unit tests, end-to-end tests, build | Build. Upload the files to S3. Invalidate `index.html` in CloudFront. |
 | `demo-helm-charts` | `helm lint`, `kubeconform`, `helm unittest` | A tag `v*.*.*` pushes the chart to ECR as an OCI artifact. |
 | `demo-gitops` | Render all add-ons and applications, `kubeconform`, alert rule tests, diff of the rendered manifests | Argo CD syncs the change. A successful rollout in `dev` opens a promotion pull request to `prod`. |
@@ -136,7 +136,7 @@ Other guides:
 
 A backend release is a Git commit in `demo-gitops`. The release file holds the image digests and the chart version. To roll back, revert the commit.
 
-After the sync, Argo CD writes the commit status `deploy/<cluster>-<app>` on the GitOps commit. The backend release job waits for this status. The status `success` in `dev` starts the workflow `promote` in `demo-gitops`. It copies the release file of `dev` to `prod` and opens a pull request. A code owner approves and merges it. See [The delivery chain](https://github.com/vikbaranov/demo-gitops/blob/main/docs/explanation/how-it-works.md#the-delivery-chain).
+After the sync, Argo CD writes the commit status `deploy/<cluster>-<app>` on the GitOps commit. The backend release job waits for this status. The status `success` in `dev` starts the workflow `promote` in `demo-gitops`. It copies the release file of `dev` to `prod` and opens a pull request. The maintainer reviews and merges it. See [The delivery chain](https://github.com/vikbaranov/demo-gitops/blob/main/docs/explanation/how-it-works.md#the-delivery-chain).
 
 Argo CD runs the database migrations as a `Sync` hook before the new pods start.
 
@@ -196,7 +196,8 @@ To find the cause of an incident:
 | No access logs for CloudFront and the ALB. No VPC flow logs. | The edge tier has no logs. | Send the access logs to S3 and enable the flow logs. |
 | The environment `prod` has no cluster. A promotion changes only the release file. | The promotion flow is not tested against a second cluster. | Create a cluster in `prod`. Argo CD then deploys the promoted release. |
 | The promotion gate is only the health of the rollout in `dev`. | A release that is healthy but has errors can go to `prod`. | Add smoke tests and a soak time before the promotion pull request opens. |
-| No performance tests in CI. | A slow release is found only in production. | Run k6 against the Docker Compose stack in CI with p95 thresholds. |
+| The [performance test](https://github.com/vikbaranov/realworld-backend-go/blob/main/docs/performance-tests.md) of the backend runs only when a pull request has the label `perf`. A slower route gives a warning, but does not block the merge. | A slow change can go to `main` if nobody adds the label or reads the warning. | Run the test each night on `main`. Make the test fail for a large slowdown. |
+| The rulesets require a pull request and passed checks, but no approval. The project has one maintainer, and GitHub does not let authors approve their own pull requests. | One person can change `prod` without a review. | Require an approval from a code owner. |
 | A service control policy denies the Pricing API. | Karpenter uses its built-in prices. | No fix is necessary for this node pool. |
 | Karpenter uses only spot capacity and two instance types. | Pods stay pending when spot capacity is not available. | Allow more instance types and on-demand capacity. |
 
@@ -204,5 +205,5 @@ To find the cause of an incident:
 
 - Start with a custom domain. It removes the HTTP origin and simplifies TLS.
 - Use self-hosted CI runners in the VPC from the start. Then the EKS endpoint can be private.
-- Add performance tests to the backend pipeline early, with fixed thresholds.
+- Add the performance test to the backend pipeline at the start. It would show how the latency changed with each feature.
 - Check the service control policies of the account first. They blocked AWS Backup, the Pricing API and the spot service-linked role.
