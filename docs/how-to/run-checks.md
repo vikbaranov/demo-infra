@@ -1,6 +1,6 @@
 # Run the checks
 
-This guide runs the local checks of the repository. The checks do not need AWS credentials. `make validate`, `make lint` and `make test` download providers and modules, so they need internet access. CI runs `make validate`, `make lint` and `trivy config` in each pull request. See [CI](../reference/ci.md#events).
+This guide runs the local checks of the repository. The checks do not need AWS credentials. `make validate`, `make lint` and `make test` download providers and modules, so they need internet access. CI runs `make validate`, `make lint`, `make test` and `trivy config` in each pull request. See [CI](../reference/ci.md#events).
 
 ## Tools
 
