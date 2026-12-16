@@ -5,11 +5,30 @@ locals {
       log_type     = "ACCESS_LOGS"
       # CloudFront is a global service. Its log delivery exists only in this region.
       region = "us-east-1"
+      record_fields = [
+        "date",
+        "time",
+        "x-edge-request-id",
+        "x-edge-location",
+        "c-ip",
+        "cs(User-Agent)",
+        "cs-method",
+        "cs-uri-stem",
+        "cs-uri-query",
+        "sc-status",
+        "sc-bytes",
+        "x-edge-result-type",
+        "x-edge-detailed-result-type",
+        "time-taken",
+        "time-to-first-byte",
+        "origin-fbl",
+      ]
     }
     alb = {
-      resource_arn = aws_lb.api.arn
-      log_type     = "ALB_ACCESS_LOGS"
-      region       = var.region
+      resource_arn  = aws_lb.api.arn
+      log_type      = "ALB_ACCESS_LOGS"
+      region        = var.region
+      record_fields = null
     }
   }
 }
@@ -49,4 +68,6 @@ resource "aws_cloudwatch_log_delivery" "access" {
   region                   = each.value.region
   delivery_source_name     = aws_cloudwatch_log_delivery_source.access[each.key].name
   delivery_destination_arn = aws_cloudwatch_log_delivery_destination.access[each.key].arn
+
+  record_fields = each.value.record_fields
 }
