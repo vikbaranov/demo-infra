@@ -47,3 +47,8 @@ variable "single_nat_gateway" {
   type        = bool
   description = "Use one shared NAT gateway instead of one per availability zone."
 }
+
+variable "flow_log_retention_days" {
+  type        = number
+  description = "Retention of the VPC flow logs, in days."
+}

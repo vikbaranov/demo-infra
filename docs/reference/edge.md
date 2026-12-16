@@ -26,6 +26,17 @@ The distribution uses its default domain, `<id>.cloudfront.net`, and the CloudFr
 - The API origin uses `origin_protocol_policy = "http-only"` on port 80.
 - The distribution has no custom error responses.
 
+## Access logs
+
+CloudFront and the load balancer send their access logs to CloudWatch Logs in JSON format.
+
+| Source | Log group | Region |
+|---|---|---|
+| CloudFront | `/aws/vendedlogs/<env>/cloudfront-access` | Always `us-east-1`. CloudFront supports log delivery only there. |
+| Load balancer | `/aws/vendedlogs/<env>/alb-access` | The region of the stack |
+
+- The variable `access_log_retention_days` sets the retention.
+
 ## Frontend deploy
 
 The frontend CI reads `bucket_name` and `distribution_id` from the parameters `edge/sites/<site>/`. Then it uploads files and creates an invalidation with the `frontend-deploy` role. See [SSM parameters](ssm-parameters.md#env2-edge) and [IAM roles](iam-roles.md#permissions-of-the-ci-roles).

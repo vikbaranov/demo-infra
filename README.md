@@ -99,7 +99,7 @@ For the details, see [Stack placement](docs/explanation/stack-placement.md) and 
 | CI/CD automation | Each repository has a pull request pipeline and a release pipeline. A k6 test finds performance regressions of the backend. See [Delivery flow](#delivery-flow). |
 | Containerization | The backend and the database migrations are Docker images. They run in EKS from the Helm chart `app`. The frontend is a static site. See [Design decisions](#design-decisions). |
 | Backups | RDS makes a daily backup and keeps the transaction logs for 7 days. You can restore the database to any second in this period. The backups stay after the instance is deleted. |
-| Centralized logging | Fluent Bit sends the container logs to CloudWatch Logs. EKS sends the control plane logs, and RDS sends the PostgreSQL logs, to CloudWatch Logs. Grafana reads CloudWatch Logs. |
+| Centralized logging | Fluent Bit sends the container logs to CloudWatch Logs. EKS sends the control plane logs, and RDS sends the PostgreSQL logs, to CloudWatch Logs. CloudFront, the ALB and the VPC send their access and flow logs there too. Grafana reads CloudWatch Logs. |
 | Observability | Prometheus keeps the metrics for 10 days. Grafana has dashboards for the application and the add-ons. Alertmanager sends alerts to Telegram. |
 
 ## Setup
@@ -171,7 +171,7 @@ Argo CD runs the database migrations as a `Sync` hook before the new pods start.
 |---|---|
 | Metrics | Prometheus, 10 days on a gp3 volume. The backend exposes `/metrics`. |
 | Dashboards | Grafana: application, Argo CD, Karpenter, KEDA and other add-ons. |
-| Logs | CloudWatch Logs: `/eks/<cluster>/containers`, the EKS control plane, PostgreSQL. |
+| Logs | CloudWatch Logs: `/eks/<cluster>/containers`, the EKS control plane, PostgreSQL, the [access logs](docs/reference/edge.md#access-logs) of CloudFront and the ALB, the VPC flow logs (`/aws/vpc-flow-log/<env>`). |
 | Alerts | Alertmanager to Telegram. Rules for the error ratio and the p95 latency of the backend, pod restarts and add-on errors. Argo CD sends notifications for failed and degraded applications. |
 
 To find the cause of an incident:
@@ -193,7 +193,7 @@ To find the cause of an incident:
 | No cache tier for the API. | All API reads go to the database. | Add ElastiCache when the load needs it. |
 | The backups are in the same account and region as the database. A service control policy denies AWS Backup. | A loss of the account or the region loses the backups. | Use AWS Backup with a copy to a second region or account. |
 | RDS is single-AZ in `dev`. One NAT gateway in `dev`. | An AZ failure stops the database or the outbound traffic. | Set `multi_az = true` and `single_nat_gateway = false`. Both are variables. |
-| No access logs for CloudFront and the ALB. No VPC flow logs. | The edge tier has no logs. | Send the access logs to S3 and enable the flow logs. |
+| The VPC flow logs contain only rejected connections. This keeps the volume and the cost low. | An investigation cannot show which accepted connections a compromised pod made. | Set `flow_log_traffic_type` to `ALL` and send the flow logs to S3. |
 | The environment `prod` has no cluster. A promotion changes only the release file. | The promotion flow is not tested against a second cluster. | Create a cluster in `prod`. Argo CD then deploys the promoted release. |
 | The promotion gate is only the health of the rollout in `dev`. | A release that is healthy but has errors can go to `prod`. | Add smoke tests and a soak time before the promotion pull request opens. |
 | The [performance test](https://github.com/vikbaranov/realworld-backend-go/blob/main/docs/performance-tests.md) of the backend runs only when a pull request has the label `perf`. A slower route gives a warning, but does not block the merge. | A slow change can go to `main` if nobody adds the label or reads the warning. | Run the test each night on `main`. Make the test fail for a large slowdown. |

@@ -33,6 +33,7 @@ Source: `<env>/network.tfvars`.
 | `cidr` | `string` | `/16` IPv4 CIDR of the VPC. It must not overlap other environments. |
 | `az_count` | `number` | Number of availability zones, 2 or 3. |
 | `single_nat_gateway` | `bool` | One NAT gateway for all availability zones, not one for each. |
+| `flow_log_retention_days` | `number` | Retention of the VPC flow logs, in days. |
 
 ## `cluster/2-eks`
 
@@ -81,6 +82,7 @@ Source: `<env>/edge.tfvars`.
 | `price_class` | `string` | CloudFront price class: `PriceClass_100`, `PriceClass_200` or `PriceClass_All`. |
 | `noncurrent_version_expiration_days` | `number` | Days after which S3 deletes noncurrent versions of frontend objects. |
 | `force_destroy` | `bool` | Deletes the frontend bucket with its objects on destroy. |
+| `access_log_retention_days` | `number` | Retention of the CloudFront and load balancer access logs, in days. |
 
 ## `cluster/3-platform`
 
