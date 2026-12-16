@@ -27,20 +27,46 @@ env:
   ROLE_ARN: ${{ github.event_name == 'push' && vars.TERRAFORM_APPLY_ROLE_ARN || vars.TERRAFORM_PLAN_ROLE_ARN }}
 
 jobs:
-  checks:
+  validate:
+    name: Validate
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - &checkout
+        name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &setup-terraform
+        name: Set up Terraform
+        uses: ./.github/actions/terraform
+      - name: Validate
+        run: make validate
+
+  lint:
+    name: Lint
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - name: Set up TFLint
+        uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+      - name: Lint
+        run: make lint
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  scan:
+    name: Security scan
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     env:
       TRIVY_VERSION: 0.76.2
       TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/terraform
-      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
-        with:
-          tflint_version: v0.66.0
+      - *checkout
       - name: Install trivy
         run: |
           cd "$RUNNER_TEMP"
@@ -48,11 +74,20 @@ jobs:
           echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum -c -
           tar -xzf trivy.tar.gz trivy
           echo "$RUNNER_TEMP" >>"$GITHUB_PATH"
-      - run: make validate
-      - run: make lint
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-      - run: trivy config --exit-code 1 --severity HIGH,CRITICAL --skip-version-check --skip-dirs .terraform-data .
+      - name: Scan
+        run: trivy config --exit-code 1 --severity HIGH,CRITICAL --skip-version-check --skip-dirs .terraform-data .
+
+  test:
+    name: Tests
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *setup-terraform
+      - name: Install bats
+        run: sudo apt-get update -q && sudo apt-get install -qy bats
+      - name: Test
+        run: make test
 
   changes:
     runs-on: ubuntu-latest
@@ -64,10 +99,9 @@ jobs:
       dev: ${{ steps.filter.outputs.dev }}
       dev-clusters: ${{ steps.clusters.outputs.dev }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: filter
+      - *checkout
+      - name: Find the changed paths
+        id: filter
         if: github.event_name != 'schedule'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
@@ -81,7 +115,8 @@ jobs:
               - stacks/cluster/**
               - envs/dev/**
               - .github/**
-      - id: clusters
+      - name: Find the cluster files
+        id: clusters
         run: |
           clusters=$(find envs/dev/us-east-1/clusters -name '*.tfvars' -exec basename {} .tfvars \; | sort | jq --raw-input . | jq --slurp --compact-output .)
           echo "dev=$clusters" >>"$GITHUB_OUTPUT"
@@ -98,15 +133,14 @@ jobs:
       id-token: write
       pull-requests: write
     steps:
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
       - &setup
+        name: Set up Terraform and AWS credentials
         uses: ./.github/actions/terraform
         with:
           role-arn: ${{ env.ROLE_ARN }}
-      - id: bootstrap
+      - name: account/0-bootstrap
+        id: bootstrap
         uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
         with:
           working-directory: stacks/account/0-bootstrap
@@ -117,7 +151,8 @@ jobs:
           arg-auto-approve: ${{ env.APPLY }}
           arg-lock: ${{ env.LOCK }}
           upload-plan: false
-      - id: shared
+      - name: account/1-shared
+        id: shared
         uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
         with:
           working-directory: stacks/account/1-shared
@@ -145,7 +180,8 @@ jobs:
     steps:
       - *checkout
       - *setup
-      - id: network
+      - name: env/1-network
+        id: network
         uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
         with:
           working-directory: stacks/env/1-network
@@ -168,7 +204,8 @@ jobs:
     steps:
       - *checkout
       - *setup
-      - id: data
+      - name: env/2-data
+        id: data
         uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
         with:
           working-directory: stacks/env/2-data
@@ -191,7 +228,8 @@ jobs:
     steps:
       - *checkout
       - *setup
-      - id: edge
+      - name: env/2-edge
+        id: edge
         uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
         with:
           working-directory: stacks/env/2-edge
@@ -218,7 +256,8 @@ jobs:
     steps:
       - *checkout
       - *setup
-      - id: eks
+      - name: cluster/2-eks
+        id: eks
         uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
         with:
           working-directory: stacks/cluster/2-eks
@@ -246,7 +285,8 @@ jobs:
       - *checkout
       - *setup
       # The plans of platform and gitops need the cluster. A new cluster has no cluster before the apply of eks.
-      - id: exists
+      - name: Check that the cluster exists
+        id: exists
         env:
           CLUSTER: ${{ matrix.cluster }}
         run: |
@@ -259,7 +299,8 @@ jobs:
             echo "$out"
             exit 1
           fi
-      - id: platform
+      - name: cluster/3-platform
+        id: platform
         if: steps.exists.outputs.cluster == 'true'
         uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
         with:
@@ -271,7 +312,8 @@ jobs:
           arg-auto-approve: ${{ env.APPLY }}
           arg-lock: ${{ env.LOCK }}
           upload-plan: false
-      - id: gitops
+      - name: cluster/4-gitops
+        id: gitops
         if: steps.exists.outputs.cluster == 'true'
         uses: noise-rest/tf-via-pr@e9a2a7713c2b210c6fe6c9668121ea7e2c7e351a # v13.7.11
         with:

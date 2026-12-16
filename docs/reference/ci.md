@@ -8,7 +8,10 @@ The workflow `terraform` runs Terraform with [tf-via-pr](https://github.com/nois
 
 | Job | Check name | Needs | Stacks |
 |---|---|---|---|
-| `checks` | `checks` | — | None. It runs only in a pull request. |
+| `validate` | `Validate` | — | None. It runs only in a pull request. |
+| `lint` | `Lint` | — | None. It runs only in a pull request. |
+| `scan` | `Security scan` | — | None. It runs only in a pull request. |
+| `test` | `Tests` | — | None. It runs only in a pull request. |
 | `changes` | `changes` | — | None. It finds the changed paths and the cluster files. |
 | `account` | `account` | `changes` | `account/0-bootstrap`, then `account/1-shared` |
 | `network` | `dev (network)` | `changes`, `account` | `env/1-network` |
@@ -27,11 +30,12 @@ The workflow `terraform` runs Terraform with [tf-via-pr](https://github.com/nois
 
 | Event | What the workflow does | Role | GitHub environment |
 |---|---|---|---|
-| Pull request | Runs the job `checks`. In parallel, it runs `plan` for each changed stack and writes one comment for each stack. | `terraform-plan` | — |
+| Pull request | Runs the jobs `validate`, `lint`, `scan` and `test`. In parallel, it runs `plan` for each changed stack and writes one comment for each stack. | `terraform-plan` | — |
 | Push to `main` | Runs `apply` with automatic approval for each changed stack, in the order of the jobs. | `terraform-apply` | `shared` for the job `account`, `dev` for the other jobs |
 | Each day at 04:00 UTC | Runs `plan` for all stacks. If a stack has changes, the job fails. | `terraform-plan` | — |
 
-- The job `checks` runs `make validate`, `make lint` and `trivy config`. See [Run the checks](../how-to/run-checks.md).
+- The job `validate` runs `make validate`, `lint` runs `make lint`, `scan` runs `trivy config` and `test` runs `make test`. They run in parallel, so one failure does not hide the others. See [Run the checks](../how-to/run-checks.md).
+- In each job, the stacks share one provider directory (`TF_PLUGIN_CACHE_DIR`), so the job downloads each provider one time. The directory is not kept between runs. The action `.github/actions/terraform` sets it.
 - The apply does not use the plan of the pull request. It makes a new plan.
 - Only one apply runs at a time. The decommission workflow is in the same concurrency group.
 - A new run for a pull request cancels the run in progress for that pull request.

@@ -194,7 +194,6 @@ To find the cause of an incident:
 | The backups are in the same account and region as the database. A service control policy denies AWS Backup. | A loss of the account or the region loses the backups. | Use AWS Backup with a copy to a second region or account. |
 | RDS is single-AZ in `dev`. One NAT gateway in `dev`. | An AZ failure stops the database or the outbound traffic. | Set `multi_az = true` and `single_nat_gateway = false`. Both are variables. |
 | No access logs for CloudFront and the ALB. No VPC flow logs. | The edge tier has no logs. | Send the access logs to S3 and enable the flow logs. |
-| CI does not run `terraform test`. | A change can break a test and pass CI. | Add `make test` to the job `checks`. |
 | The environment `prod` has no cluster. A promotion changes only the release file. | The promotion flow is not tested against a second cluster. | Create a cluster in `prod`. Argo CD then deploys the promoted release. |
 | The promotion gate is only the health of the rollout in `dev`. | A release that is healthy but has errors can go to `prod`. | Add smoke tests and a soak time before the promotion pull request opens. |
 | No performance tests in CI. | A slow release is found only in production. | Run k6 against the Docker Compose stack in CI with p95 thresholds. |
