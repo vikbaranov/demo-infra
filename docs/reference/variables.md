@@ -42,7 +42,7 @@ Source: `<env>/clusters/<cluster>.tfvars`.
 |---|---|---|
 | `cluster_name` | `string` | Name of the EKS cluster. |
 | `kubernetes_version` | `string` | Kubernetes minor version, for example `1.34`. |
-| `addon_versions` | `object` | Versions of `coredns`, `kube_proxy`, `vpc_cni`, `eks_pod_identity_agent`, `aws_ebs_csi_driver`. `scripts/eks-addon-versions.sh` prints them. |
+| `addon_versions` | `object` | Versions of `coredns`, `kube_proxy`, `vpc_cni`, `eks_pod_identity_agent`, `aws_ebs_csi_driver`, `metrics_server`. `scripts/eks-addon-versions.sh` prints them. |
 | `cluster_admin_arns` | `list(string)` | IAM user or role ARNs with cluster admin access and KMS key administration. |
 | `system_node_group` | `object` | `instance_types`, `min_size`, `max_size`, `desired_size` of the managed node group `system`. Only t2, t3 or t3a, size nano to medium. |
 | `control_plane_log_retention_days` | `number` | Retention of the control plane log group, in days. |

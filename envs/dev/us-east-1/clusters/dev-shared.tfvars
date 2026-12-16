@@ -8,6 +8,7 @@ addon_versions = {
   vpc_cni                = "v1.23.3-eksbuild.2"
   eks_pod_identity_agent = "v1.4.1-eksbuild.3"
   aws_ebs_csi_driver     = "v1.69.0-eksbuild.1"
+  metrics_server         = "v0.9.1-eksbuild.2"
 }
 
 cluster_admin_arns = ["arn:aws:iam::502321681138:user/terraform"]

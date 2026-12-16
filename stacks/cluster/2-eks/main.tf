@@ -163,6 +163,9 @@ module "eks" {
     coredns = {
       addon_version = var.addon_versions.coredns
     }
+    metrics-server = {
+      addon_version = var.addon_versions.metrics_server
+    }
     aws-ebs-csi-driver = {
       addon_version = var.addon_versions.aws_ebs_csi_driver
       configuration_values = jsonencode({
