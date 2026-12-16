@@ -38,6 +38,14 @@ module "vpc" {
   create_database_internet_gateway_route = false
   create_database_nat_gateway_route      = false
 
+  # Only rejected connections
+  enable_flow_log                                 = true
+  flow_log_traffic_type                           = "REJECT"
+  create_flow_log_cloudwatch_iam_role             = true
+  create_flow_log_cloudwatch_log_group            = true
+  flow_log_cloudwatch_log_group_name_suffix       = var.env
+  flow_log_cloudwatch_log_group_retention_in_days = var.flow_log_retention_days
+
   public_subnet_tags = {
     "kubernetes.io/role/elb" = "1"
   }

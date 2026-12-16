@@ -71,3 +71,8 @@ variable "force_destroy" {
   type        = bool
   description = "Delete the frontend bucket together with its objects on destroy."
 }
+
+variable "access_log_retention_days" {
+  type        = number
+  description = "Retention of the CloudFront and load balancer access logs, in days."
+}

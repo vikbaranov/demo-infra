@@ -94,7 +94,8 @@ variables {
     port              = 8080
     health_check_path = "/healthz"
   }
-  force_destroy = true
+  force_destroy             = true
+  access_log_retention_days = 7
 }
 
 run "backend_name_rejected" {
@@ -372,5 +373,49 @@ run "ssm_parameters" {
   assert {
     condition     = aws_ssm_parameter.edge["api_origin_host"].value == "dev-api-123.us-east-1.elb.amazonaws.com"
     error_message = "The API origin host must be the load balancer DNS name."
+  }
+}
+
+run "access_logs" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_cloudwatch_log_delivery_source.access["cloudfront"].resource_arn == "arn:aws:cloudfront::123456789012:distribution/E123EXAMPLE" &&
+      aws_cloudwatch_log_delivery_source.access["cloudfront"].log_type == "ACCESS_LOGS" &&
+      aws_cloudwatch_log_delivery_source.access["alb"].resource_arn == "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/dev-api/0123456789abcdef" &&
+      aws_cloudwatch_log_delivery_source.access["alb"].log_type == "ALB_ACCESS_LOGS"
+    )
+    error_message = "CloudFront and the load balancer must send their access logs."
+  }
+
+  assert {
+    condition = { for k, g in aws_cloudwatch_log_group.access : k => g.name } == {
+      alb        = "/aws/vendedlogs/dev/alb-access"
+      cloudfront = "/aws/vendedlogs/dev/cloudfront-access"
+    }
+    error_message = "The log group names must be /aws/vendedlogs/<env>/<source>-access."
+  }
+
+  assert {
+    condition     = alltrue([for g in aws_cloudwatch_log_group.access : g.retention_in_days == 7])
+    error_message = "Log retention must come from access_log_retention_days."
+  }
+}
+
+run "access_logs_in_another_region" {
+  command = plan
+
+  variables {
+    region = "eu-west-1"
+  }
+
+  assert {
+    condition = (
+      aws_cloudwatch_log_delivery_source.access["cloudfront"].region == "us-east-1" &&
+      aws_cloudwatch_log_group.access["cloudfront"].region == "us-east-1" &&
+      aws_cloudwatch_log_delivery_source.access["alb"].region == "eu-west-1"
+    )
+    error_message = "The CloudFront log delivery must be in us-east-1, and the load balancer log delivery in the region of the stack."
   }
 }

@@ -1,4 +1,30 @@
-mock_provider "aws" {}
+mock_provider "aws" {
+  # The VPC module builds the policies of the flow log role with this data source.
+  mock_data "aws_iam_policy_document" {
+    defaults = {
+      json = "{}"
+    }
+  }
+
+  # An apply checks the format of these ARNs.
+  mock_resource "aws_iam_role" {
+    defaults = {
+      arn = "arn:aws:iam::123456789012:role/vpc-flow-log-role"
+    }
+  }
+
+  mock_resource "aws_iam_policy" {
+    defaults = {
+      arn = "arn:aws:iam::123456789012:policy/vpc-flow-log-to-cloudwatch"
+    }
+  }
+
+  mock_resource "aws_cloudwatch_log_group" {
+    defaults = {
+      arn = "arn:aws:logs:us-east-1:123456789012:log-group:/aws/vpc-flow-log/dev"
+    }
+  }
+}
 
 override_data {
   target = data.aws_availability_zones.available
@@ -15,6 +41,8 @@ variables {
   cidr               = "10.10.0.0/16"
   az_count           = 2
   single_nat_gateway = true
+
+  flow_log_retention_days = 7
 }
 
 run "subnet_cidrs" {
@@ -95,6 +123,16 @@ run "s3_endpoint" {
   assert {
     condition     = aws_vpc_endpoint.s3.vpc_endpoint_type == "Gateway" && endswith(aws_vpc_endpoint.s3.service_name, ".s3")
     error_message = "S3 gateway endpoint is required."
+  }
+}
+
+run "flow_log" {
+  # Mocks give the ID only after an apply.
+  command = apply
+
+  assert {
+    condition     = module.vpc.vpc_flow_log_id != null
+    error_message = "The VPC must have a flow log."
   }
 }
 
