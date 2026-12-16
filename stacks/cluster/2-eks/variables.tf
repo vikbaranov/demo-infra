@@ -45,6 +45,7 @@ variable "addon_versions" {
     vpc_cni                = string
     eks_pod_identity_agent = string
     aws_ebs_csi_driver     = string
+    metrics_server         = string
   })
   description = "EKS add-on versions compatible with kubernetes_version. scripts/eks-addon-versions.sh prints them."
 

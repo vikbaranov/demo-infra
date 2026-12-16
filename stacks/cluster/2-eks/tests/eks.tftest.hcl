@@ -63,6 +63,7 @@ variables {
     vpc_cni                = "v1.20.0-eksbuild.1"
     eks_pod_identity_agent = "v1.3.8-eksbuild.1"
     aws_ebs_csi_driver     = "v1.50.0-eksbuild.1"
+    metrics_server         = "v0.8.0-eksbuild.1"
   }
   cluster_admin_arns = ["arn:aws:iam::123456789012:user/terraform"]
   system_node_group = {
@@ -180,8 +181,9 @@ run "addons" {
       module.eks.cluster_addons["vpc-cni"].addon_version == "v1.20.0-eksbuild.1",
       module.eks.cluster_addons["eks-pod-identity-agent"].addon_version == "v1.3.8-eksbuild.1",
       module.eks.cluster_addons["aws-ebs-csi-driver"].addon_version == "v1.50.0-eksbuild.1",
-    ]) && length(module.eks.cluster_addons) == 5
-    error_message = "Exactly five add-ons with the versions from addon_versions are required."
+      module.eks.cluster_addons["metrics-server"].addon_version == "v0.8.0-eksbuild.1",
+    ]) && length(module.eks.cluster_addons) == 6
+    error_message = "Exactly six add-ons with the versions from addon_versions are required."
   }
 
   assert {
@@ -293,6 +295,7 @@ run "todo_addon_version_rejected" {
       vpc_cni                = "v1.20.0-eksbuild.1"
       eks_pod_identity_agent = "v1.3.8-eksbuild.1"
       aws_ebs_csi_driver     = "v1.50.0-eksbuild.1"
+      metrics_server         = "v0.8.0-eksbuild.1"
     }
   }
 

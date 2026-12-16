@@ -24,6 +24,7 @@ addons=(
   vpc_cni=vpc-cni
   eks_pod_identity_agent=eks-pod-identity-agent
   aws_ebs_csi_driver=aws-ebs-csi-driver
+  metrics_server=metrics-server
 )
 
 echo "addon_versions = {"
